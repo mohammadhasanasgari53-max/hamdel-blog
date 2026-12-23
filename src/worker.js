@@ -50,6 +50,25 @@ async function saveTaxonomy(postId,categoryId,tags,env){
  await env.DB.batch(statements);
 }
 const slugify=s=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,70)||"post";
+
+async function rateAllowed(env,key,limit=5,windowSeconds=600){
+ const now=Math.floor(Date.now()/1000),window=windowSeconds;
+ const r=await env.DB.prepare("INSERT INTO rate_limits(bucket,hits,window_started) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN window_started<=? THEN 1 ELSE hits+1 END,window_started=CASE WHEN window_started<=? THEN excluded.window_started ELSE window_started END WHERE window_started<=? OR hits<?").bind(key,now,now-window,now-window,now-window,limit).run();
+ return (r.meta?.changes||0)>0;
+}
+async function sendMail(env,to,subject,html){
+ if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return false;
+ const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.EMAIL_FROM,to:[to],subject,html})});
+ return response.ok;
+}
+async function issueEmailToken(env,user,purpose){
+ const raw=b64(crypto.getRandomValues(new Uint8Array(32))),tokenHash=await hash(raw),id=uid();
+ await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose=?").bind(user.id,purpose).run();
+ const expires=new Date(Date.now()+3600000).toISOString();
+ await env.DB.prepare("INSERT INTO email_tokens(id,user_id,token_hash,purpose,expires_at) VALUES(?,?,?,?,?)").bind(id,user.id,tokenHash,purpose,expires).run();
+ return raw;
+}
+
 async function createSession(userId,env){
  const token=b64(crypto.getRandomValues(new Uint8Array(32)));
  const expires=new Date(Date.now()+1000*60*60*24*14).toISOString();
@@ -65,6 +84,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    if(!env.DB)return json({error:"Database is not configured"},503);
    if(["POST","PUT","PATCH","DELETE"].includes(method)&&!requireOrigin(request,url))return json({error:"Invalid request origin"},403);
    if(path==="/api/auth/register"&&method==="POST"){
+    if(!await rateAllowed(env,"register:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),5,3600))return json({error:"تعداد درخواست‌های ثبت‌نام زیاد است. بعداً تلاش کن."},429);
     stage="register:read-body";
     const d=await readBody(request);if(!d)return json({error:"Invalid JSON"},400);
     const username=clean(d.username,30).toLowerCase(),display=clean(d.display_name,60),email=clean(d.email,190).toLowerCase(),password=typeof d.password==="string"?d.password:"";
@@ -98,6 +118,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     return json({user:{id,username,display_name:display,bio:"",role:"author"}},201,{"set-cookie":sessionCookie(token,1209600)});
    }
    if(path==="/api/auth/login"&&method==="POST"){
+    if(!await rateAllowed(env,"login:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),8,900))return json({error:"تلاش‌های ورود بیش از حد مجاز است. کمی بعد تلاش کن."},429);
     const d=await readBody(request);if(!d)return json({error:"Invalid JSON"},400);
     const identity=clean(d.identity,190).toLowerCase(),password=typeof d.password==="string"?d.password:"";
     const user=await env.DB.prepare("SELECT * FROM users WHERE username=? OR email=?").bind(identity,identity).first();
@@ -105,6 +126,41 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const token=await createSession(user.id,env);
     return json({user:publicUser(user)},200,{"set-cookie":sessionCookie(token,1209600)});
    }
+
+   if(path==="/api/auth/verify-email/request"&&method==="POST"){
+    if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return json({error:"سرویس ارسال ایمیل هنوز توسط مدیر سایت پیکربندی نشده است."},503);
+    const d=await readBody(request),email=clean(d?.email,190).toLowerCase();
+    if(!email)return json({error:"ایمیل معتبر لازم است."},400);
+    if(!await rateAllowed(env,"verify:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
+    const target=await env.DB.prepare("SELECT id,email,email_verified FROM users WHERE email=?").bind(email).first();
+    if(target&&!target.email_verified){const token=await issueEmailToken(env,target,"verify_email"),link=url.origin+"/?verify="+encodeURIComponent(token);await sendMail(env,target.email,"تأیید ایمیل فناوری بلاگ",'<p>برای تأیید ایمیل روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
+    return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، پیوند تأیید ارسال می‌شود."});
+   }
+   if(path==="/api/auth/verify-email"&&method==="POST"){
+    const d=await readBody(request),token=clean(d?.token,100),tokenHash=await hash(token);
+    const row=await env.DB.prepare("SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='verify_email' AND expires_at>?").bind(tokenHash,new Date().toISOString()).first();
+    if(!row)return json({error:"پیوند تأیید منقضی یا نامعتبر است."},400);
+    await env.DB.batch([env.DB.prepare("UPDATE users SET email_verified=1 WHERE id=?").bind(row.user_id),env.DB.prepare("DELETE FROM email_tokens WHERE token_hash=?").bind(tokenHash)]);
+    return json({ok:true,message:"ایمیل با موفقیت تأیید شد."});
+   }
+   if(path==="/api/auth/password-reset/request"&&method==="POST"){
+    if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return json({error:"سرویس ارسال ایمیل هنوز توسط مدیر سایت پیکربندی نشده است."},503);
+    const d=await readBody(request),email=clean(d?.email,190).toLowerCase();
+    if(!email)return json({error:"ایمیل معتبر لازم است."},400);
+    if(!await rateAllowed(env,"reset:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
+    const target=await env.DB.prepare("SELECT id,email FROM users WHERE email=?").bind(email).first();
+    if(target){const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/?reset="+encodeURIComponent(token);await sendMail(env,target.email,"بازیابی گذرواژه فناوری بلاگ",'<p>برای تعیین گذرواژه تازه روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
+    return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، دستورالعمل بازیابی ارسال می‌شود."});
+   }
+   if(path==="/api/auth/password-reset/complete"&&method==="POST"){
+    const d=await readBody(request),token=clean(d?.token,100),password=typeof d?.password==="string"?d.password:"";
+    if(password.length<12||password.length>128)return json({error:"گذرواژه باید بین ۱۲ تا ۱۲۸ نویسه باشد."},400);
+    const tokenHash=await hash(token),row=await env.DB.prepare("SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?").bind(tokenHash,new Date().toISOString()).first();
+    if(!row)return json({error:"پیوند بازیابی منقضی یا نامعتبر است."},400);
+    await env.DB.batch([env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await passwordHash(password),row.user_id),env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(row.user_id),env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose='reset_password'").bind(row.user_id)]);
+    return json({ok:true,message:"گذرواژه تغییر کرد. اکنون وارد حساب شو."});
+   }
+
    if(path==="/api/auth/logout"&&method==="POST"){
     const token=cookie(request,cookieName);if(token)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(token)).run();
     return json({ok:true},200,{"set-cookie":clearCookie()});
@@ -163,15 +219,17 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path==="/api/admin/overview"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
-    const [users,posts,published,drafts,pending,comments]=await Promise.all([
+    const [users,posts,published,drafts,pending,comments,views,reports]=await Promise.all([
      env.DB.prepare("SELECT COUNT(*) AS n FROM users").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM posts").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='draft'").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM comments WHERE status='pending'").first(),
-     env.DB.prepare("SELECT COUNT(*) AS n FROM comments").first()
+     env.DB.prepare("SELECT COUNT(*) AS n FROM comments").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM post_views").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM moderation_reports WHERE status='open'").first()
     ]);
-    return json({stats:{users:users?.n||0,posts:posts?.n||0,published:published?.n||0,drafts:drafts?.n||0,pending_comments:pending?.n||0,comments:comments?.n||0}});
+    return json({stats:{users:users?.n||0,posts:posts?.n||0,published:published?.n||0,drafts:drafts?.n||0,pending_comments:pending?.n||0,comments:comments?.n||0,views:views?.n||0,open_reports:reports?.n||0}});
    }
    if(path==="/api/admin/users"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
@@ -225,7 +283,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/bookmark")&&method==="POST"){
     if(!user)return json({error:"برای ذخیره نوشته وارد حساب شو."},401);
-    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id,author_id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const old=await env.DB.prepare("SELECT 1 AS yes FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).first();
     if(old)await env.DB.prepare("DELETE FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).run();
@@ -328,7 +386,10 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const comments=await env.DB.prepare("SELECT c.id,c.body,c.parent_id,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
     const likes=await env.DB.prepare("SELECT COUNT(*) AS count FROM likes WHERE post_id=?").bind(post.id).first();
-    return json({post,comments:comments.results||[],likes:likes?.count||0});
+    const views=await env.DB.prepare("SELECT COUNT(*) AS count FROM post_views WHERE post_id=?").bind(post.id).first();
+    const viewer=await hash((request.headers.get("CF-Connecting-IP")||"anonymous")+"|"+(request.headers.get("User-Agent")||"")+"|"+post.id);
+    await env.DB.prepare("INSERT OR IGNORE INTO post_views(post_id,viewer_key) VALUES(?,?)").bind(post.id,viewer).run();
+    return json({post,comments:comments.results||[],likes:likes?.count||0,views:views?.count||0});
    }
    if(path==="/api/posts"&&method==="POST"){
     if(!user)return json({error:"برای نوشتن وارد حساب شو."},401);
@@ -359,10 +420,12 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/comments")&&method==="POST"){
     if(!user)return json({error:"برای ثبت دیدگاه وارد حساب شو."},401);
-    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id,author_id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const d=await readBody(request),body=clean(d?.body,2000);if(body.length<2)return json({error:"متن دیدگاه کوتاه است."},400);
-    const commentId=uid();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(commentId,post.id,user.id,body).run();
+    const parentId=typeof d?.parent_id==="string"?d.parent_id:null;
+    if(parentId){const parent=await env.DB.prepare("SELECT id FROM comments WHERE id=? AND post_id=? AND status='approved'").bind(parentId,post.id).first();if(!parent)return json({error:"دیدگاه مرجع معتبر نیست."},400);}
+    const commentId=uid();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body,parent_id) VALUES(?,?,?,?,?)").bind(commentId,post.id,user.id,body,parentId).run();
     if(post.author_id!==user.id)await env.DB.prepare("INSERT INTO notifications(id,user_id,type,title,body,target_url) VALUES(?,?,?,?,?,?)").bind(uid(),post.author_id,"comment","دیدگاه تازه","برای یکی از نوشته‌هایت دیدگاه تازه‌ای ثبت شده است.","#post="+encodeURIComponent(slug)).run();
     return json({ok:true,message:"دیدگاه پس از بررسی نمایش داده می‌شود."},201);
    }

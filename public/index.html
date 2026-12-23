@@ -114,6 +114,13 @@
         </form>
       </div>
 
+      <div id="recovery-tools" class="subform">
+        <h3>تأیید ایمیل و بازیابی گذرواژه</h3>
+        <form id="verify-email-form" class="form-card"><label for="verify-email">ایمیل حساب برای ارسال پیوند تأیید</label><input id="verify-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline">ارسال پیوند تأیید ایمیل</button></form>
+        <form id="reset-request-form" class="form-card"><label for="reset-email">ایمیل حساب برای بازیابی گذرواژه</label><input id="reset-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline">ارسال پیوند بازیابی</button></form>
+        <form id="reset-complete-form" class="form-card hidden"><label for="reset-new-password">گذرواژه جدید</label><input id="reset-new-password" type="password" minlength="12" maxlength="128" required><button type="submit" class="button button-primary">ثبت گذرواژه جدید</button></form>
+        <p id="recovery-status" class="status" role="status" aria-live="polite"></p>
+      </div>
       <div id="profile-panel" class="form-card hidden">
         <h3 data-i18n="profile">پروفایل من</h3>
         <a class="profile-about-link" href="#about" data-i18n="profileAbout">درباره وب‌سایت</a>
@@ -155,7 +162,7 @@
         <label for="post-tags" data-i18n="tags">برچسب‌ها (با ویرگول جدا کن)</label><input id="post-tags" maxlength="300">
         <label for="post-cover" data-i18n="cover">نشانی تصویر شاخص (اختیاری)</label><input id="post-cover" type="url" maxlength="500" inputmode="url">
          <label for="post-schedule">زمان‌بندی انتشار (اختیاری)</label><input id="post-schedule" type="datetime-local">
-        <label for="post-body" data-i18n="body">متن نوشته</label><textarea id="post-body" rows="14" minlength="20" maxlength="30000" required></textarea>
+        <label for="post-body" data-i18n="body">متن نوشته</label><div class="editor-toolbar" role="group" aria-label="ابزارهای قالب‌بندی متن"><button type="button" data-wrap="**" aria-label="درشت‌کردن متن">درشت</button><button type="button" data-wrap="*" aria-label="کج‌کردن متن">کج</button><button type="button" data-prefix="## " aria-label="عنوان فرعی">عنوان</button><button type="button" data-prefix="- " aria-label="افزودن مورد فهرست">فهرست</button><button type="button" data-link="true">پیوند</button></div><textarea id="post-body" rows="14" minlength="20" maxlength="30000" required></textarea><p id="draft-autosave-status" class="status" role="status" aria-live="polite">ذخیره خودکار پیش‌نویس در همین دستگاه فعال است.</p><button id="preview-post" type="button" class="button button-outline">پیش‌نمایش نوشته</button><div id="post-preview" class="article-content hidden" aria-live="polite"></div>
         <div class="form-actions"><button type="submit" class="button button-outline" data-status="draft" data-i18n="saveDraft">ذخیره پیش‌نویس</button><button type="submit" class="button button-primary" data-status="published" data-i18n="publish">انتشار نوشته</button></div>
       </form>
       <p id="editor-status" class="status" role="status" aria-live="polite"></p>
@@ -164,7 +171,7 @@
     <section id="my-posts" class="panel workspace-panel hidden" aria-labelledby="my-posts-title">
       <div class="section-heading"><div><p class="section-kicker">YOUR ARTICLES</p><h2 id="my-posts-title" data-i18n="myPosts">نوشته‌های من</h2></div></div>
       <div id="my-post-list"></div>
-       <h3>نوشته‌های ذخیره‌شده</h3><div id="bookmark-list"></div>
+       <h3>نوشته‌های ذخیره‌شده</h3><div id="bookmark-list"></div><h3>اعلان‌های حساب</h3><div id="notification-list"></div><button id="notifications-read" class="button button-outline" type="button">علامت‌گذاری همه به‌عنوان خوانده‌شده</button>
     </section>
 
     <section id="admin-setup" class="panel workspace-panel hidden" aria-labelledby="admin-setup-title">
