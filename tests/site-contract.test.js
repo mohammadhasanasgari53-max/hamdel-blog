@@ -49,6 +49,7 @@ test("public registration stays closed unless the operator explicitly enables it
   assert.match(html, /id="registration-closed-notice"/);
   assert.match(html, /id="register-form" class="form-card" hidden/);
   assert.match(js, /async function loadPublicConfig/);
+  assert.match(js, /registrationClosed:/);
   assert.match(js, /form\.hidden=!enabled/);
 });
 
