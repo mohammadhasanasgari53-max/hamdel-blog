@@ -235,7 +235,7 @@ test("email verification and password reset tokens are consumed atomically", () 
 test("sensitive one-time actions are rate limited", () => {
   assert.match(worker, /rateAllowed\(env,"reset-complete:/);
   assert.match(worker, /rateAllowed\(env,"verify-complete:/);
-  assert.match(worker, /rateAllowed\(env,"admin-bootstrap:/);
+  assert.doesNotMatch(worker, /\/api\/admin\/bootstrap/);
 });
 
 
@@ -319,4 +319,16 @@ test("registration password visibility and screen-reader-friendly validation are
   assert.match(js, /active\.blur\(\)/);
   assert.match(js, /registrationValidation:/);
   assert.match(css, /\.password-field/);
+});
+
+test("first-admin bootstrap is removed after initial administrator setup", () => {
+  assert.doesNotMatch(html, /admin-bootstrap-form|open-admin-setup|id="admin-setup"/);
+  assert.doesNotMatch(js, /api\/admin\/bootstrap|admin-bootstrap-form|admin-setup/);
+  assert.doesNotMatch(worker, /api\/admin\/bootstrap|ADMIN_BOOTSTRAP_SECRET/);
+});
+test("administrator control center supports site settings, editing, and moderation", () => {
+  for (const id of ["admin-settings-form","admin-users","admin-posts","admin-comments","admin-reports","admin-categories","admin-search"]) assert.ok(html.includes('id="'+id+'"'));
+  for (const route of ["/api/admin/settings","/api/admin/posts/","/api/admin/comments/","/api/admin/categories/"]) assert.ok(worker.includes(route));
+  assert.match(worker,/comments_require_approval/);
+  assert.match(worker,/public_registration_enabled/);
 });
