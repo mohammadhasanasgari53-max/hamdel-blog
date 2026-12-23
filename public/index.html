@@ -11,8 +11,8 @@
   <meta name="color-scheme" content="light dark">
   <title>فناوری بلاگ | آموزش و تجربه فناوری</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261223-14">
-  <script src="/app.js?v=20261223-14" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261223-15">
+  <script src="/app.js?v=20261223-15" defer></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skipMain">رفتن به محتوای اصلی</a>
@@ -43,6 +43,7 @@
   </header>
 
   <main id="main">
+    <div id="site-announcement" class="site-announcement" role="status" aria-live="polite" hidden></div>
     <section id="home" class="hero-shell" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow"><span aria-hidden="true" class="eyebrow-line"></span> TECHNOLOGY, MADE ACCESSIBLE</p>
@@ -126,7 +127,7 @@
         <div class="workspace-launchers" aria-label="بخش‌های حساب کاربری" data-i18n-aria="accountSections">
           <button id="open-editor" class="button button-primary" type="button" data-i18n="openEditor">نوشتن نوشته</button>
           <button id="open-my-posts" class="button button-outline" type="button" data-i18n="openMyPosts">نوشته‌ها و ذخیره‌ها</button>
-          <button id="open-admin-setup" class="button button-outline" type="button" data-i18n="openAdminSetup">راه‌اندازی مدیر</button>
+          
           <button id="open-admin" class="button button-outline hidden" type="button" data-i18n="openAdmin">پنل مدیریت</button>
         </div>
         <h3 data-i18n="profile">پروفایل من</h3>
@@ -181,22 +182,31 @@
        <h3 data-i18n="savedPosts">نوشته‌های ذخیره‌شده</h3><div id="bookmark-list"></div><h3 data-i18n="accountNotifications">اعلان‌های حساب</h3><div id="notification-list"></div><button id="notifications-read" class="button button-outline" type="button" data-i18n="markRead">علامت‌گذاری همه به‌عنوان خوانده‌شده</button>
     </section>
 
-    <section id="admin-setup" class="panel workspace-panel hidden" aria-labelledby="admin-setup-title">
-      <div class="section-heading"><div><p class="section-kicker">SITE OWNERSHIP</p><h2 id="admin-setup-title" data-i18n="adminSetup">راه‌اندازی نخستین مدیر</h2></div><button class="button button-quiet workspace-back" type="button" data-i18n="backToAccount">بازگشت به حساب</button></div>
-      <p data-i18n="adminSetupCopy">این بخش فقط برای راه‌اندازی نخستین مدیر سایت است. کلید را فقط در تنظیمات امن Cloudflare ثبت کنید و آن را در مخزن یا اختیار دیگران قرار ندهید.</p>
-      <form id="admin-bootstrap-form" class="form-card"><label for="admin-bootstrap-key" data-i18n="adminKey">کلید راه‌اندازی مدیر</label><input id="admin-bootstrap-key" type="password" autocomplete="off" required><button type="submit" class="button button-primary" data-i18n="adminActivate">فعال‌سازی پنل مدیریت</button></form>
-    </section>
-
     <section id="admin-panel" class="panel workspace-panel hidden" aria-labelledby="admin-title">
-      <div class="section-heading"><div><p class="section-kicker">CONTROL CENTER</p><h2 id="admin-title" data-i18n="adminPanel">پنل مدیریت</h2></div><button class="button button-quiet workspace-back" type="button" data-i18n="backToAccount">بازگشت به حساب</button></div>
+      <div class="section-heading"><div><p class="section-kicker">CONTROL CENTER</p><h2 id="admin-title" data-i18n="adminPanel">مرکز مدیریت وب‌سایت</h2><p class="section-description" data-i18n="adminIntro">مدیریت محتوا، کاربران، تعاملات و تنظیمات عمومی سایت</p></div><button class="button button-quiet workspace-back" type="button" data-i18n="backToAccount">بازگشت به حساب</button></div>
+      <div class="admin-toolbar"><button id="admin-refresh" class="button button-outline" type="button" data-i18n="adminRefresh">به‌روزرسانی اطلاعات</button><label class="sr-only" for="admin-search" data-i18n="adminSearch">جست‌وجو در پنل مدیریت</label><input id="admin-search" type="search" placeholder="جست‌وجو در کاربران و محتوا" data-i18n-placeholder="adminSearch"></div>
       <p id="admin-status" class="status" role="status" aria-live="polite"></p>
-      <h3 data-i18n="stats">آمار سایت</h3><div id="admin-stats" class="stats-grid"></div>
-      <h3 data-i18n="users">کاربران</h3><div id="admin-users"></div>
-      <h3 data-i18n="managePosts">مدیریت نوشته‌ها</h3><div id="admin-posts"></div>
-      <h3 data-i18n="manageComments">مدیریت دیدگاه‌ها</h3><div id="admin-comments"></div>
-       <h3 data-i18n="userReports">گزارش‌های کاربران</h3><div id="admin-reports"></div>
-      <h3 data-i18n="categories">دسته‌بندی‌ها</h3><div id="admin-categories"></div>
-      <form id="category-form" class="form-card"><label for="category-fa" data-i18n="categoryFa">نام فارسی دسته</label><input id="category-fa" required maxlength="60"><label for="category-en" data-i18n="categoryEn">نام انگلیسی دسته</label><input id="category-en" required maxlength="60"><button type="submit" class="button button-primary" data-i18n="addCategory">افزودن دسته</button></form>
+      <section class="admin-section" aria-labelledby="admin-stats-title"><h3 id="admin-stats-title" data-i18n="stats">نمای کلی وب‌سایت</h3><div id="admin-stats" class="stats-grid"></div></section>
+      <section class="admin-section" aria-labelledby="admin-settings-title"><h3 id="admin-settings-title" data-i18n="adminSiteSettings">تنظیمات عمومی وب‌سایت</h3>
+        <form id="admin-settings-form" class="form-card admin-settings-grid">
+          <label for="site-title-fa" data-i18n="adminTitleFa">عنوان فارسی سایت</label><input id="site-title-fa" maxlength="80" required>
+          <label for="site-title-en" data-i18n="adminTitleEn">عنوان انگلیسی سایت</label><input id="site-title-en" maxlength="80" required>
+          <label for="site-description-fa" data-i18n="adminDescFa">توضیحات فارسی سایت</label><textarea id="site-description-fa" rows="2" maxlength="300"></textarea>
+          <label for="site-description-en" data-i18n="adminDescEn">توضیحات انگلیسی سایت</label><textarea id="site-description-en" rows="2" maxlength="300"></textarea>
+          <label for="site-announcement-fa" data-i18n="adminNoticeFa">اطلاعیه فارسی صفحه اصلی</label><textarea id="site-announcement-fa" rows="2" maxlength="500"></textarea>
+          <label for="site-announcement-en" data-i18n="adminNoticeEn">اطلاعیه انگلیسی صفحه اصلی</label><textarea id="site-announcement-en" rows="2" maxlength="500"></textarea>
+          <label class="admin-check" for="site-registration"><input id="site-registration" type="checkbox"> <span data-i18n="adminRegistration">فعال بودن ثبت‌نام عمومی</span></label>
+          <label class="admin-check" for="site-comment-review"><input id="site-comment-review" type="checkbox"> <span data-i18n="adminCommentReview">بررسی دیدگاه‌ها پیش از نمایش</span></label>
+          <button type="submit" class="button button-primary" data-i18n="adminSaveSettings">ذخیره تنظیمات سایت</button>
+        </form>
+      </section>
+      <section class="admin-section" aria-labelledby="admin-users-title"><h3 id="admin-users-title" data-i18n="users">مدیریت کاربران و نقش‌ها</h3><div id="admin-users"></div></section>
+      <section class="admin-section" aria-labelledby="admin-posts-title"><h3 id="admin-posts-title" data-i18n="managePosts">مدیریت نوشته‌ها</h3><div id="admin-posts"></div></section>
+      <section class="admin-section" aria-labelledby="admin-comments-title"><h3 id="admin-comments-title" data-i18n="manageComments">مدیریت دیدگاه‌ها</h3><div id="admin-comments"></div></section>
+      <section class="admin-section" aria-labelledby="admin-reports-title"><h3 id="admin-reports-title" data-i18n="userReports">رسیدگی به گزارش‌ها</h3><div id="admin-reports"></div></section>
+      <section class="admin-section" aria-labelledby="admin-categories-title"><h3 id="admin-categories-title" data-i18n="categories">مدیریت دسته‌بندی‌ها</h3><div id="admin-categories"></div>
+        <form id="category-form" class="form-card"><label for="category-fa" data-i18n="categoryFa">نام فارسی دسته</label><input id="category-fa" required maxlength="60"><label for="category-en" data-i18n="categoryEn">نام انگلیسی دسته</label><input id="category-en" required maxlength="60"><button type="submit" class="button button-primary" data-i18n="addCategory">افزودن دسته</button></form>
+      </section>
     </section>
 
     <section id="posts" class="posts-section" aria-labelledby="posts-title">
