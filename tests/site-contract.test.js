@@ -265,8 +265,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.ok(html.includes("styles.css?v=20261223-17"));
-  assert.ok(html.includes("app.js?v=20261223-17"));
+  assert.ok(html.includes("styles.css?v=20261223-18"));
+  assert.ok(html.includes("app.js?v=20261223-18"));
 });
 
 
@@ -282,8 +282,8 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 });
 
 test("frontend cache version reflects final API validation changes", () => {
-  assert.ok(html.includes("styles.css?v=20261223-17"));
-  assert.ok(html.includes("app.js?v=20261223-17"));
+  assert.ok(html.includes("styles.css?v=20261223-18"));
+  assert.ok(html.includes("app.js?v=20261223-18"));
 });
 
 
@@ -461,4 +461,15 @@ test("admin backup export is protected, bounded and excludes authentication secr
   assert.match(html, /href="\/api\/admin\/backup"/);
   assert.match(html, /backupLimit/);
   assert.match(js, /backupDownload/);
+});
+
+
+test("version 2 renders threaded replies and supports individual notification read state", () => {
+  assert.match(js, /const commentMap=new Map\(d\.comments\.map/);
+  assert.match(js, /comment-replies/);
+  assert.match(js, /Mark as read/);
+  assert.match(js, /\/api\/notifications\//);
+  assert.match(js, /encodeURIComponent\(n\.id\)/);
+  assert.match(js, /unread=items\.filter/);
+  assert.match(worker, /path\.startsWith\("\/api\/notifications\/"\)&&method==="PATCH"/);
 });

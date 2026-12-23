@@ -530,3 +530,8 @@ button:disabled,.button[aria-disabled="true"]{cursor:not-allowed;opacity:.65}
 .revision-list{flex:1 1 100%;margin-top:.75rem;padding:.8rem;border:1px solid var(--border);border-radius:.7rem;background:var(--surface-soft)}
 .revision-list>.admin-row{gap:.6rem}
 .revision-list .admin-row span{min-width:0;overflow-wrap:anywhere}
+
+
+/* Nested discussion threads remain visually and semantically grouped. */
+.comment-replies{margin-inline-start:1rem;padding-inline-start:1rem;border-inline-start:2px solid currentColor;}
+.notification-item{align-items:center;gap:.75rem;flex-wrap:wrap;}
