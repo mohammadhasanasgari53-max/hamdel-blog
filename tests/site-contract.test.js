@@ -148,3 +148,20 @@ test("English language mode translates static and dynamic interface strings", ()
   assert.match(html, /data-i18n="resetSubmit"/);
   assert.match(html, /data-i18n-aria="mainNavigation"/);
 });
+
+
+test("every English interface key has a Persian translation", () => {
+  const fa = js.match(/fa:\\{([\\s\\S]*?)\\},\\nen:\\{/);
+  const en = js.match(/en:\\{([\\s\\S]*?)\\}\\};\\nconst say/);
+  assert.ok(fa && en, "language dictionaries could not be located");
+  const englishKeys = [...en[1].matchAll(/(?:^|,)([A-Za-z][A-Za-z0-9_]*):"/g)].map((m) => m[1]);
+  const missing = englishKeys.filter((key) => !new RegExp("(?:^|,)" + key + ":").test(fa[1]));
+  assert.deepEqual(missing, [], "Persian translations are missing");
+});
+
+test("hero topic labels use valid translated elements", () => {
+  assert.doesNotMatch(html, /<\\/span>\\s+data-i18n=/);
+  for (const key of ["artTopicOne", "artTopicTwo", "artTopicThree"]) {
+    assert.match(html, new RegExp('<span data-i18n="' + key + '">'));
+  }
+});
