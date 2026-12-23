@@ -15,28 +15,28 @@
   <script src="/app.js?v=20261223-9" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">رفتن به محتوای اصلی</a>
+  <a class="skip" href="#main" data-i18n="skipMain">رفتن به محتوای اصلی</a>
 
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="#home" aria-label="صفحه اصلی فناوری بلاگ">
+      <a class="brand" href="#home" aria-label="صفحه اصلی فناوری بلاگ" data-i18n-aria="brandHome">
         <img class="brand-mark" src="/logo.svg" alt="">
         <span class="brand-copy">
-          <strong>فناوری بلاگ</strong>
+          <strong data-i18n="brandName">فناوری بلاگ</strong>
           <span lang="en" dir="ltr">TECHNOLOGY BLOG</span>
         </span>
       </a>
 
-      <nav class="main-nav" aria-label="ناوبری اصلی">
+      <nav class="main-nav" aria-label="ناوبری اصلی" data-i18n-aria="mainNavigation">
         <a href="#home" data-i18n="navHome">خانه</a>
         <a href="#posts" data-i18n="navPosts">نوشته‌ها</a>
         <a href="#search" data-i18n="navSearch">جست‌وجو</a>
         <a href="#account" id="profile-nav" data-i18n="navProfile">پروفایل</a>
       </nav>
 
-      <div class="header-actions" aria-label="تنظیمات سایت">
-        <button id="language" class="button button-quiet" type="button" aria-label="تغییر زبان">English</button>
-        <button id="theme" class="button button-quiet" type="button" aria-label="تغییر پوسته">حالت تیره</button>
+      <div class="header-actions" aria-label="تنظیمات سایت" data-i18n-aria="siteSettings">
+        <button id="language" class="button button-quiet" type="button" aria-label="تغییر زبان" data-i18n-aria="languageToggle">English</button>
+        <button id="theme" class="button button-quiet" type="button" aria-label="تغییر پوسته" data-i18n-aria="themeToggle">حالت تیره</button>
         <button id="account-open" class="button button-primary" type="button" data-i18n="accountOpen">ورود / عضویت</button>
       </div>
     </div>
@@ -55,7 +55,7 @@
         <p class="hero-note"><span class="status-dot" aria-hidden="true"></span> <span data-i18n="heroNote">محتوای فارسی و انگلیسی، برای همه علاقه‌مندان فناوری</span></p>
       </div>
 
-      <div class="hero-art" aria-label="حوزه‌های محتوایی فناوری بلاگ">
+      <div class="hero-art" aria-label="حوزه‌های محتوایی فناوری بلاگ" data-i18n-aria="heroArtLabel">
         <div class="art-orbit orbit-one" aria-hidden="true"></div>
         <div class="art-orbit orbit-two" aria-hidden="true"></div>
         <div class="art-core">
@@ -63,13 +63,13 @@
           <strong>فناوری بلاگ</strong>
           <span lang="en" dir="ltr">Explore · Learn · Share</span>
         </div>
-        <div class="topic-float topic-one"><span aria-hidden="true">01</span> آموزش کاربردی</div>
-        <div class="topic-float topic-two"><span aria-hidden="true">02</span> نرم‌افزار و ابزار</div>
-        <div class="topic-float topic-three"><span aria-hidden="true">03</span> دسترس‌پذیری</div>
+        <div class="topic-float topic-one"><span aria-hidden="true">01</span data-i18n="artTopicOne"> آموزش کاربردی</div>
+        <div class="topic-float topic-two"><span aria-hidden="true">02</span data-i18n="artTopicTwo"> نرم‌افزار و ابزار</div>
+        <div class="topic-float topic-three"><span aria-hidden="true">03</span data-i18n="artTopicThree"> دسترس‌پذیری</div>
       </div>
     </section>
 
-    <section class="value-strip" aria-label="ویژگی‌های فناوری بلاگ">
+    <section class="value-strip" aria-label="ویژگی‌های فناوری بلاگ" data-i18n-aria="siteSettings">
       <article class="value-item">
         <span class="value-icon" aria-hidden="true">↗</span>
         <div><h2 data-i18n="valueLearnTitle">یادگیری کاربردی</h2><p data-i18n="valueLearnDesc">راهنماها و آموزش‌هایی برای استفاده بهتر از فناوری</p></div>
@@ -118,11 +118,11 @@
         <h3 data-i18n="recoveryHeading">تأیید ایمیل و بازیابی گذرواژه</h3>
         <form id="verify-email-form" class="form-card"><label for="verify-email" data-i18n="verifyEmailLabel">ایمیل حساب برای ارسال پیوند تأیید</label><input id="verify-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline" data-i18n="sendVerification">ارسال پیوند تأیید ایمیل</button></form>
         <form id="reset-request-form" class="form-card"><label for="reset-email" data-i18n="resetEmailLabel">ایمیل حساب برای بازیابی گذرواژه</label><input id="reset-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline" data-i18n="sendRecovery">ارسال پیوند بازیابی</button></form>
-        <form id="reset-complete-form" class="form-card hidden"><label for="reset-new-password" data-i18n="newPasswordOnly">گذرواژه جدید</label><input id="reset-new-password" type="password" minlength="12" maxlength="128" required><button type="submit" class="button button-primary">ثبت گذرواژه جدید</button></form>
+        <form id="reset-complete-form" class="form-card hidden"><label for="reset-new-password" data-i18n="newPasswordOnly">گذرواژه جدید</label><input id="reset-new-password" type="password" minlength="12" maxlength="128" required><button type="submit" class="button button-primary" data-i18n="resetSubmit">ثبت گذرواژه جدید</button></form>
         <p id="recovery-status" class="status" role="status" aria-live="polite"></p>
       </div>
       <div id="profile-panel" class="form-card hidden">
-        <div class="workspace-launchers" aria-label="بخش‌های حساب کاربری">
+        <div class="workspace-launchers" aria-label="بخش‌های حساب کاربری" data-i18n-aria="accountSections">
           <button id="open-editor" class="button button-primary" type="button" data-i18n="openEditor">نوشتن نوشته</button>
           <button id="open-my-posts" class="button button-outline" type="button" data-i18n="openMyPosts">نوشته‌ها و ذخیره‌ها</button>
           <button id="open-admin-setup" class="button button-outline" type="button" data-i18n="openAdminSetup">راه‌اندازی مدیر</button>
@@ -163,7 +163,7 @@
         <label for="post-excerpt" data-i18n="excerpt">خلاصه</label><input id="post-excerpt" maxlength="300">
         <div class="form-grid">
           <div><label for="post-language" data-i18n="postLanguage">زبان نوشته</label><select id="post-language"><option value="fa">فارسی</option><option value="en">English</option></select></div>
-          <div><label for="post-category" data-i18n="category">دسته‌بندی</label><select id="post-category"><option value="">بدون دسته‌بندی</option></select></div>
+          <div><label for="post-category" data-i18n="category">دسته‌بندی</label><select id="post-category"><option value="" data-i18n="postNoCategory">بدون دسته‌بندی</option></select></div>
         </div>
         <label for="post-tags" data-i18n="tags">برچسب‌ها (با ویرگول جدا کن)</label><input id="post-tags" maxlength="300">
         <label for="post-cover" data-i18n="cover">نشانی تصویر شاخص (اختیاری)</label><input id="post-cover" type="url" maxlength="500" inputmode="url">
@@ -210,17 +210,17 @@
             <span id="search" class="search-anchor" aria-hidden="true"></span>
             <label class="sr-only" for="search-query" data-i18n="searchLabel">جست‌وجوی نوشته‌ها</label>
             <span class="search-symbol" aria-hidden="true">⌕</span>
-            <input id="search-query" type="search" placeholder="جست‌وجو در نوشته‌ها" autocomplete="off">
+            <input id="search-query" type="search" placeholder="جست‌وجو در نوشته‌ها" data-i18n-placeholder="searchLabel" autocomplete="off">
             <button type="submit" class="button button-primary" data-i18n="search">جست‌وجو</button>
           </form>
           <div id="filter-heading" class="filter-heading"><h3 data-i18n="filterHeading">مرور بر اساس دسته‌بندی</h3><span class="muted" data-i18n="filterHelp">انتخاب یک دسته، فهرست را فیلتر می‌کند.</span></div>
           <div id="category-filters" class="category-filters" aria-label="فیلتر دسته‌بندی نوشته‌ها"></div>
           <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">در حال دریافت نوشته‌ها...</p>
           <div id="list" class="post-grid" aria-live="polite" aria-busy="false"></div>
-          <div class="load-more-wrap"><button id="load-more" class="button button-outline hidden" type="button">نمایش نوشته‌های بیشتر</button></div>
+          <div class="load-more-wrap"><button id="load-more" class="button button-outline hidden" type="button" data-i18n="loadMore">نمایش نوشته‌های بیشتر</button></div>
         </div>
 
-        <aside class="posts-aside" aria-label="درباره محتوای سایت">
+        <aside class="posts-aside" aria-label="درباره محتوای سایت" data-i18n-aria="postsAboutLabel">
           <div class="aside-card aside-highlight">
             <p class="section-kicker">A BETTER WAY TO LEARN</p>
             <h3 data-i18n="asideTitle">فناوری، روشن و قابل استفاده</h3>
