@@ -12,3 +12,6 @@ binding = "DB"
 database_name = "hamdel-blog-db"
 database_id = "214fc865-10fd-4956-9bfd-ffe986785a7c"
 migrations_dir = "migrations"
+
+[triggers]
+crons = ["* * * * *"]
