@@ -5,20 +5,18 @@ const uid=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const hash=async s=>b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
-const PASSWORD_ITERATIONS=600000;
 const passwordHash=async password=>{
  const salt=crypto.getRandomValues(new Uint8Array(16));
  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
- const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256);
- return "pbkdf2$"+PASSWORD_ITERATIONS+"$"+b64(salt)+"$"+b64(bits);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},key,256);
+ return "pbkdf2$100000$"+b64(salt)+"$"+b64(bits);
 };
 const verifyPassword=async(password,stored)=>{
  try{
   const [kind,rounds,salt,digest]=stored.split("$");
-  const iterations=Number(rounds);
-  if(kind!=="pbkdf2"||![100000,PASSWORD_ITERATIONS].includes(iterations))return false;
+  if(kind!=="pbkdf2"||Number(rounds)!==100000)return false;
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
-  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(salt),iterations,hash:"SHA-256"},key,256);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(salt),iterations:100000,hash:"SHA-256"},key,256);
   const a=unb64(digest),b=new Uint8Array(bits);
   return a.length===b.length&&a.every((v,i)=>v===b[i]);
  }catch{return false}
@@ -125,10 +123,6 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const identity=clean(d.identity,190).toLowerCase(),password=typeof d.password==="string"?d.password:"";
     const user=await env.DB.prepare("SELECT * FROM users WHERE username=? OR email=?").bind(identity,identity).first();
     if(!user||!(await verifyPassword(password,user.password_hash)))return json({error:"نام کاربری یا گذرواژه نادرست است."},401);
-    if(user.password_hash.startsWith("pbkdf2$100000$")){
-     const upgraded=await passwordHash(password);
-     await env.DB.prepare("UPDATE users SET password_hash=? WHERE id=? AND password_hash=?").bind(upgraded,user.id,user.password_hash).run();
-    }
     const token=await createSession(user.id,env);
     return json({user:publicUser(user)},200,{"set-cookie":sessionCookie(token,1209600)});
    }
