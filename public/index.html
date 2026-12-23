@@ -48,9 +48,9 @@
         <p class="hero-lead" data-i18n="intro">دانسته‌ها، تجربه‌ها و راهکارهای دنیای فناوری را ساده، دقیق و دسترس‌پذیر بخوان و با دیگران به اشتراک بگذار.</p>
         <div class="hero-actions">
           <a class="button button-primary button-large" href="#posts" data-i18n="browse">مشاهده نوشته‌ها</a>
-          <button class="button button-outline button-large" type="button" id="account-cta">ساخت حساب کاربری</button>
+          <button class="button button-outline button-large" type="button" id="account-cta" data-i18n="register">ساخت حساب</button>
         </div>
-        <p class="hero-note"><span class="status-dot" aria-hidden="true"></span> محتوای فارسی و انگلیسی، برای همه علاقه‌مندان فناوری</p>
+        <p class="hero-note"><span class="status-dot" aria-hidden="true"></span> <span data-i18n="heroNote">محتوای فارسی و انگلیسی، برای همه علاقه‌مندان فناوری</span></p>
       </div>
 
       <div class="hero-art" aria-label="حوزه‌های محتوایی فناوری بلاگ">
@@ -70,15 +70,15 @@
     <section class="value-strip" aria-label="ویژگی‌های فناوری بلاگ">
       <article class="value-item">
         <span class="value-icon" aria-hidden="true">↗</span>
-        <div><h2>یادگیری کاربردی</h2><p>راهنماها و آموزش‌هایی برای استفاده بهتر از فناوری</p></div>
+        <div><h2 data-i18n="valueLearnTitle">یادگیری کاربردی</h2><p data-i18n="valueLearnDesc">راهنماها و آموزش‌هایی برای استفاده بهتر از فناوری</p></div>
       </article>
       <article class="value-item">
         <span class="value-icon" aria-hidden="true">◎</span>
-        <div><h2>تجربه‌های واقعی</h2><p>معرفی ابزارها و انتقال تجربه از نگاه کاربران</p></div>
+        <div><h2 data-i18n="valueExperienceTitle">تجربه‌های واقعی</h2><p data-i18n="valueExperienceDesc">معرفی ابزارها و انتقال تجربه از نگاه کاربران</p></div>
       </article>
       <article class="value-item">
         <span class="value-icon" aria-hidden="true">◉</span>
-        <div><h2>دسترس‌پذیر برای همه</h2><p>توجه به صفحه‌خوان، صفحه‌کلید و خوانایی محتوا</p></div>
+        <div><h2 data-i18n="valueAccessTitle">دسترس‌پذیر برای همه</h2><p data-i18n="valueAccessDesc">توجه به صفحه‌خوان، صفحه‌کلید و خوانایی محتوا</p></div>
       </article>
     </section>
 
@@ -90,7 +90,7 @@
 
       <div id="auth-forms" class="two-col">
         <form id="login-form" class="form-card">
-          <div class="form-heading"><span class="form-icon" aria-hidden="true">↪</span><div><h3 data-i18n="login">ورود</h3><p>به حساب خود وارد شوید.</p></div></div>
+          <div class="form-heading"><span class="form-icon" aria-hidden="true">↪</span><div><h3 data-i18n="login">ورود</h3><p data-i18n="loginHint">به حساب خود وارد شوید.</p></div></div>
           <label for="login-identity" data-i18n="identity">نام کاربری یا ایمیل</label>
           <input id="login-identity" name="identity" autocomplete="username" required>
           <label for="login-password" data-i18n="password">گذرواژه</label>
@@ -99,7 +99,7 @@
         </form>
 
         <form id="register-form" class="form-card">
-          <div class="form-heading"><span class="form-icon" aria-hidden="true">＋</span><div><h3 data-i18n="register">ساخت حساب</h3><p>برای نوشتن و مشارکت در گفت‌وگوها عضو شوید.</p></div></div>
+          <div class="form-heading"><span class="form-icon" aria-hidden="true">＋</span><div><h3 data-i18n="register">ساخت حساب</h3><p data-i18n="registerHint">برای نوشتن و مشارکت در گفت‌وگوها عضو شوید.</p></div></div>
           <label for="reg-display" data-i18n="display">نام نمایشی</label>
           <input id="reg-display" name="display_name" autocomplete="name" required maxlength="60">
           <label for="reg-username" data-i18n="username">نام کاربری (انگلیسی)</label>
@@ -164,8 +164,8 @@
 
     <section id="admin-setup" class="panel workspace-panel hidden" aria-labelledby="admin-setup-title">
       <div class="section-heading"><div><p class="section-kicker">SITE OWNERSHIP</p><h2 id="admin-setup-title" data-i18n="adminSetup">راه‌اندازی نخستین مدیر</h2></div></div>
-      <p>این بخش فقط برای راه‌اندازی نخستین مدیر سایت است. کلید را فقط در تنظیمات امن Cloudflare ثبت کنید و آن را در مخزن یا اختیار دیگران قرار ندهید.</p>
-      <form id="admin-bootstrap-form" class="form-card"><label for="admin-bootstrap-key" data-i18n="adminKey">کلید راه‌اندازی مدیر</label><input id="admin-bootstrap-key" type="password" autocomplete="off" required><button type="submit" class="button button-primary">فعال‌سازی پنل مدیریت</button></form>
+      <p data-i18n="adminSetupCopy">این بخش فقط برای راه‌اندازی نخستین مدیر سایت است. کلید را فقط در تنظیمات امن Cloudflare ثبت کنید و آن را در مخزن یا اختیار دیگران قرار ندهید.</p>
+      <form id="admin-bootstrap-form" class="form-card"><label for="admin-bootstrap-key" data-i18n="adminKey">کلید راه‌اندازی مدیر</label><input id="admin-bootstrap-key" type="password" autocomplete="off" required><button type="submit" class="button button-primary" data-i18n="adminActivate">فعال‌سازی پنل مدیریت</button></form>
     </section>
 
     <section id="admin-panel" class="panel workspace-panel hidden" aria-labelledby="admin-title">
@@ -181,7 +181,7 @@
 
     <section id="posts" class="posts-section" aria-labelledby="posts-title">
       <div class="section-heading posts-heading">
-        <div><p class="section-kicker">THE LATEST</p><h2 id="posts-title" data-i18n="posts">نوشته‌های فناوری بلاگ</h2><p class="section-description">مطالب تازه، راهنماها و تجربه‌های خواندنی جامعه فناوری</p></div>
+        <div><p class="section-kicker">THE LATEST</p><h2 id="posts-title" data-i18n="posts">نوشته‌های فناوری بلاگ</h2><p class="section-description" data-i18n="sectionDescription">مطالب تازه، راهنماها و تجربه‌های خواندنی جامعه فناوری</p></div>
         <button id="refresh" class="button button-outline" type="button" data-i18n="refresh">به‌روزرسانی</button>
       </div>
 
@@ -193,7 +193,7 @@
             <input id="search-query" type="search" placeholder="جست‌وجو در نوشته‌ها" autocomplete="off">
             <button type="submit" class="button button-primary" data-i18n="search">جست‌وجو</button>
           </form>
-          <div class="filter-heading"><h3>مرور بر اساس دسته‌بندی</h3><span class="muted">انتخاب یک دسته، فهرست را فیلتر می‌کند.</span></div>
+          <div class="filter-heading"><h3 data-i18n="filterHeading">مرور بر اساس دسته‌بندی</h3><span class="muted" data-i18n="filterHelp">انتخاب یک دسته، فهرست را فیلتر می‌کند.</span></div>
           <div id="category-filters" class="category-filters" aria-label="فیلتر دسته‌بندی نوشته‌ها"></div>
           <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">در حال دریافت نوشته‌ها...</p>
           <div id="list" class="post-grid" aria-live="polite" aria-busy="false"></div>
@@ -203,17 +203,17 @@
         <aside class="posts-aside" aria-label="درباره محتوای سایت">
           <div class="aside-card aside-highlight">
             <p class="section-kicker">A BETTER WAY TO LEARN</p>
-            <h3>فناوری، روشن و قابل استفاده</h3>
-            <p>هدف ما فقط معرفی ابزارها نیست؛ می‌خواهیم کاربرد، مزایا و محدودیت‌ها را روشن و قابل فهم بررسی کنیم.</p>
+            <h3 data-i18n="asideTitle">فناوری، روشن و قابل استفاده</h3>
+            <p data-i18n="asideBody">هدف ما فقط معرفی ابزارها نیست؛ می‌خواهیم کاربرد، مزایا و محدودیت‌ها را روشن و قابل فهم بررسی کنیم.</p>
           </div>
           <div class="aside-card">
-            <h3>چه چیزی اینجا می‌خوانید؟</h3>
+            <h3 data-i18n="topicListTitle">چه چیزی اینجا می‌خوانید؟</h3>
             <ul class="topic-list">
-              <li>آموزش نرم‌افزارها و اپلیکیشن‌ها</li>
-              <li>تجربه کار با ابزارهای دیجیتال</li>
-              <li>فناوری‌های نو و هوش مصنوعی</li>
-              <li>دسترس‌پذیری و صفحه‌خوان‌ها</li>
-              <li>امنیت و حریم خصوصی دیجیتال</li>
+              <li data-i18n="topicApps">آموزش نرم‌افزارها و اپلیکیشن‌ها</li>
+              <li data-i18n="topicExperience">تجربه کار با ابزارهای دیجیتال</li>
+              <li data-i18n="topicAI">فناوری‌های نو و هوش مصنوعی</li>
+              <li data-i18n="topicAccess">دسترس‌پذیری و صفحه‌خوان‌ها</li>
+              <li data-i18n="topicSecurity">امنیت و حریم خصوصی دیجیتال</li>
             </ul>
           </div>
         </aside>
@@ -246,8 +246,8 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <a class="brand footer-brand" href="/" aria-label="صفحه اصلی فناوری بلاگ"><span class="brand-mark" aria-hidden="true">ف</span><span class="brand-copy"><strong>فناوری بلاگ</strong><span lang="en" dir="ltr">TECHNOLOGY BLOG</span></span></a>
-      <p>دانش فناوری، برای همه و به زبان قابل فهم.</p>
-      <a href="#main">بازگشت به بالای صفحه</a>
+      <p data-i18n="footerNote">دانش فناوری، برای همه و به زبان قابل فهم.</p>
+      <a href="#main" data-i18n="backToTop">بازگشت به بالای صفحه</a>
     </div>
   </footer>
 </body>
