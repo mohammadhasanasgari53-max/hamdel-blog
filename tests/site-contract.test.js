@@ -420,3 +420,15 @@ test("public search normalizes Persian Arabic variants and searches tags and cat
   assert.ok(worker.includes('q.split(" ")'));
   assert.ok(worker.includes("CASE WHEN "));
 });
+
+
+test("Persian search suggestions are public, bounded and only include published posts", () => {
+  assert.ok(worker.includes('if(path==="/api/search/suggestions"&&method==="GET")'));
+  assert.ok(worker.includes("p.status='published'"));
+  assert.ok(worker.includes("LIMIT 6"));
+  assert.ok(worker.includes('searchColumn("p.title")'));
+  assert.ok(html.includes('list="search-suggestions"'));
+  assert.ok(html.includes('id="search-suggestions"'));
+  assert.ok(js.includes("suggestionTimer"));
+  assert.ok(js.includes("/api/search/suggestions?q="));
+});
