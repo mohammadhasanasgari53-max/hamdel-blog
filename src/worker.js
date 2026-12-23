@@ -59,7 +59,7 @@ async function saveTaxonomy(postId,categoryId,tags,env){
  await env.DB.batch(statements);
 }
 const slugify=s=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,70)||"post";
-const normalizeSearch=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ةۀ]/g,"ه").replace(/[إأآٱ]/g,"ا").replace(/ؤ/g,"و").replace(/[\\s\u200c]+/g," ").trim();
+const normalizeSearch=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ةۀ]/g,"ه").replace(/[إأآٱ]/g,"ا").replace(/ؤ/g,"و").replace(/[\s\u200c]+/g," ").trim();
 const searchColumn=column=>`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(COALESCE(${column},'')),'ي','ی'),'ى','ی'),'ك','ک'),'ة','ه'),'ۀ','ه'),'أ','ا')`;
 
 async function rateAllowed(env,key,limit=5,windowSeconds=600){
