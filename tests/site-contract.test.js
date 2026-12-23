@@ -252,6 +252,23 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.match(html, /styles\.css\?v=20261223-12/);
-  assert.match(html, /app\.js\?v=20261223-12/);
+  assert.ok(html.includes("styles.css?v=20261223-13"));
+  assert.ok(html.includes("app.js?v=20261223-13"));
+});
+
+
+test("invalid JSON when editing a post returns a client error instead of a server exception", () => {
+  assert.ok(worker.includes('const d=await readBody(request);\n    if(!d)return json({error:"داده ارسالی معتبر نیست."},400);\n    const title=clean(d.title'));
+  assert.ok(js.includes('errorInvalidJSON:"داده ارسالی معتبر نیست."'));
+  assert.ok(js.includes('errorInvalidJSON:"The request body is not valid JSON."'));
+});
+
+test("HSTS is enabled without applying it to every subdomain", () => {
+  assert.match(worker, /strict-transport-security/);
+  assert.ok(!worker.includes('strict-transport-security":"max-age=31536000; includeSubDomains'));
+});
+
+test("frontend cache version reflects final API validation changes", () => {
+  assert.ok(html.includes("styles.css?v=20261223-13"));
+  assert.ok(html.includes("app.js?v=20261223-13"));
 });
