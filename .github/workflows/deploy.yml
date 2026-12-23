@@ -8,6 +8,7 @@ on:
     paths:
       - "src/**"
       - "public/**"
+      - "tests/**"
       - "migrations/**"
       - "wrangler.toml"
       - "package.json"
