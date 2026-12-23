@@ -326,7 +326,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const slug=decodeURIComponent(path.slice(11));
     const post=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.published_at,p.cover_url,p.author_id,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
-    const comments=await env.DB.prepare("SELECT c.id,c.body,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
+    const comments=await env.DB.prepare("SELECT c.id,c.body,c.parent_id,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
     const likes=await env.DB.prepare("SELECT COUNT(*) AS count FROM likes WHERE post_id=?").bind(post.id).first();
     return json({post,comments:comments.results||[],likes:likes?.count||0});
    }
@@ -362,7 +362,8 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const d=await readBody(request),body=clean(d?.body,2000);if(body.length<2)return json({error:"متن دیدگاه کوتاه است."},400);
-    await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(uid(),post.id,user.id,body).run();
+    const commentId=uid();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(commentId,post.id,user.id,body).run();
+    if(post.author_id!==user.id)await env.DB.prepare("INSERT INTO notifications(id,user_id,type,title,body,target_url) VALUES(?,?,?,?,?,?)").bind(uid(),post.author_id,"comment","دیدگاه تازه","برای یکی از نوشته‌هایت دیدگاه تازه‌ای ثبت شده است.","#post="+encodeURIComponent(slug)).run();
     return json({ok:true,message:"دیدگاه پس از بررسی نمایش داده می‌شود."},201);
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/like")&&method==="POST"){
@@ -377,7 +378,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path==="/api/my/posts"&&method==="GET"){
     if(!user)return json({error:"وارد حساب شو."},401);
-    const r=await env.DB.prepare(`SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,
+    const r=await env.DB.prepare(`SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,p.scheduled_at,p.reading_minutes,
  (SELECT pc.category_id FROM post_categories pc WHERE pc.post_id=p.id LIMIT 1) AS category_id,
  (SELECT json_group_array(t.name) FROM post_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.post_id=p.id) AS tags_json
  FROM posts p WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 100`).bind(user.id).all();
