@@ -1,4 +1,4 @@
-# همدل بلاگ | Hamdel Blog
+# فناوری بلاگ | Technology Blog
 
 نسخه ۱.۲ یک MVP وبلاگ فارسی و انگلیسی روی Cloudflare Workers و D1 است.
 
