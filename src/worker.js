@@ -89,6 +89,41 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
  const url=new URL(request.url),path=url.pathname,method=request.method;
  let stage="request";
  try{
+  if(path==="/robots.txt"&&method==="GET"){
+   return new Response(["User-agent: *","Allow: /","Disallow: /api/","Sitemap: "+url.origin+"/sitemap.xml",""].join("\n"),{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600",...securityHeaders}});
+  }
+  if(path==="/sitemap.xml"&&method==="GET"){
+   if(!env.DB)return new Response("Sitemap temporarily unavailable",{status:503,headers:securityHeaders});
+   const result=await env.DB.prepare("SELECT slug,updated_at,published_at FROM posts WHERE status='published' ORDER BY published_at DESC LIMIT 5000").all();
+   const escapeXml=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+   const entries=(result.results||[]).map(post=>"<url><loc>"+escapeXml(url.origin+"/post/"+encodeURIComponent(post.slug))+"</loc>"+(post.updated_at||post.published_at?"<lastmod>"+escapeXml(new Date(post.updated_at||post.published_at).toISOString())+"</lastmod>":"")+"</url>").join("");
+   const xml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+escapeXml(url.origin+'/')+'</loc></url>'+entries+'</urlset>';
+   return new Response(xml,{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=300",...securityHeaders}});
+  }
+  const seoPostMatch=path.match(/^\/post\/([^/]+)\/?$/);
+  if(seoPostMatch&&method==="GET"){
+   if(!env.DB||!env.ASSETS)return new Response("Page unavailable",{status:503,headers:securityHeaders});
+   const slug=decodeURIComponent(seoPostMatch[1]);
+   const post=await env.DB.prepare("SELECT p.title,p.excerpt,p.body,p.language,p.updated_at,p.published_at,p.cover_url,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
+   if(!post)return new Response("نوشته پیدا نشد.",{status:404,headers:{"content-type":"text/plain; charset=utf-8",...securityHeaders}});
+   const asset=await env.ASSETS.fetch(new Request(new URL("/",url),request));
+   if(!asset.ok)return asset;
+   const esc=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+   const title=esc(post.title+" | فناوری بلاگ");
+   const description=esc((post.excerpt||post.body||"").replace(/\s+/g," ").slice(0,200));
+   const canonical=url.origin+"/post/"+encodeURIComponent(slug);
+   let html=await asset.text();
+   html=html.replace(/<title>[\s\S]*?<\/title>/i,"<title>"+title+"</title>");
+   html=html.replace(/<meta name="description"[^>]*>/i,'<meta name="description" content="'+description+'">');
+   html=html.replace(/<meta property="og:title"[^>]*>/i,'<meta property="og:title" content="'+title+'">');
+   html=html.replace(/<meta property="og:description"[^>]*>/i,'<meta property="og:description" content="'+description+'">');
+   const image=String(post.cover_url||"").startsWith("https://")?'<meta property="og:image" content="'+esc(post.cover_url)+'">':"";
+   html=html.replace("</head>",'<link rel="canonical" href="'+esc(canonical)+'"><meta property="og:url" content="'+esc(canonical)+'"><meta property="og:type" content="article">'+image+"</head>");
+   const headers=new Headers(asset.headers);for(const [name,value] of Object.entries(securityHeaders))headers.set(name,value);
+   headers.set("content-type","text/html; charset=utf-8");headers.set("cache-control","public, max-age=120");
+   headers.set("content-security-policy","default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; upgrade-insecure-requests");
+   return new Response(html,{status:200,headers});
+  }
   if(path==="/api/health"&&method==="GET")return json({ok:true,service:"Technology Blog API",version:"1.3.0"});
   if(path==="/api/config"&&method==="GET"){let settings={};if(env.DB){const r=await env.DB.prepare("SELECT key,value FROM app_settings WHERE key IN ('site_title_fa','site_title_en','site_description_fa','site_description_en','site_announcement_fa','site_announcement_en','public_registration_enabled')").all();for(const row of r.results||[])settings[row.key]=row.value;}return json({...settings,registration_enabled:env.PUBLIC_REGISTRATION_ENABLED!=="false"&&settings.public_registration_enabled!=="false"});}
   if(path.startsWith("/api/")){
