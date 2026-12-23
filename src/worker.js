@@ -59,10 +59,25 @@ export default {async fetch(request,env){
     if(exists)return json({error:"این نام کاربری یا ایمیل قبلاً ثبت شده است."},409);
     stage="register:password-hash";
     const id=uid(),pw=await passwordHash(password);
-    stage="register:insert-user";
-    await env.DB.prepare("INSERT INTO users(id,username,display_name,email,password_hash) VALUES(?,?,?,?,?)").bind(id,username,display,email,pw).run();
-    stage="register:create-session";
-    const token=await createSession(id,env);
+    // Prepare the session before writing anything, then insert both records atomically.
+    // This prevents an account being created without a usable login session.
+    stage="register:prepare-session";
+    const token=b64(crypto.getRandomValues(new Uint8Array(32)));
+    const tokenHash=await hash(token);
+    const expires=new Date(Date.now()+1000*60*60*24*14).toISOString();
+    stage="register:insert-account-and-session";
+    try{
+     await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(id,username,display_name,email,password_hash) VALUES(?,?,?,?,?)").bind(id,username,display,email,pw),
+      env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(tokenHash,id,expires)
+     ]);
+    }catch(error){
+     const message=String(error?.message||"").toLowerCase();
+     if(message.includes("unique")||message.includes("constraint")){
+      return json({error:"این نام کاربری یا ایمیل قبلاً ثبت شده است."},409);
+     }
+     throw error;
+    }
     stage="register:complete";
     return json({user:{id,username,display_name:display,bio:"",role:"author"}},201,{"set-cookie":sessionCookie(token,1209600)});
    }
