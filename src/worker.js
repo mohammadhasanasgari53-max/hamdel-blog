@@ -89,12 +89,12 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
  let stage="request";
  try{
   if(path==="/api/health"&&method==="GET")return json({ok:true,service:"Technology Blog API",version:"1.3.0"});
-  if(path==="/api/config"&&method==="GET")return json({registration_enabled:env.PUBLIC_REGISTRATION_ENABLED==="true"});
+  if(path==="/api/config"&&method==="GET")return json({registration_enabled:env.PUBLIC_REGISTRATION_ENABLED!=="false"});
   if(path.startsWith("/api/")){
    if(!env.DB)return json({error:"Database is not configured"},503);
    if(["POST","PUT","PATCH","DELETE"].includes(method)&&!requireOrigin(request,url))return json({error:"Invalid request origin"},403);
    if(path==="/api/auth/register"&&method==="POST"){
-    if(env.PUBLIC_REGISTRATION_ENABLED!=="true")return json({error:"ثبت‌نام عمومی تا تکمیل اطلاعات مسئول سایت و راه ارتباطی موقتاً غیرفعال است."},403);
+    if(env.PUBLIC_REGISTRATION_ENABLED==="false")return json({error:"ثبت‌نام عمومی موقتاً توسط مدیر سایت غیرفعال شده است."},403);
     if(!await rateAllowed(env,"register:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),5,3600))return json({error:"تعداد درخواست‌های ثبت‌نام زیاد است. بعداً تلاش کن."},429);
     stage="register:read-body";
     const d=await readBody(request);if(!d)return json({error:"Invalid JSON"},400);
