@@ -255,3 +255,20 @@ test("frontend assets use the updated cache version", () => {
   assert.match(html, /styles\.css\?v=20261223-12/);
   assert.match(html, /app\.js\?v=20261223-12/);
 });
+
+
+test("invalid JSON when editing a post returns a client error instead of a server exception", () => {
+  assert.match(worker, /const d=await readBody\(request\);\\s*if\\(!d\\)return json\\(\\{error:"داده ارسالی معتبر نیست\\."\\},400\\);\\s*const title=clean\(d\.title/);
+  assert.match(js, /errorInvalidJSON:"داده ارسالی معتبر نیست\\."/);
+  assert.match(js, /errorInvalidJSON:"The request body is not valid JSON\\."/);
+});
+
+test("HSTS is enabled without applying it to every subdomain", () => {
+  assert.match(worker, /strict-transport-security/);
+  assert.doesNotMatch(worker, /strict-transport-security[^\\n]*includeSubDomains/);
+});
+
+test("frontend cache version reflects final API validation changes", () => {
+  assert.match(html, /styles\\.css\\?v=20261223-13/);
+  assert.match(html, /app\\.js\\?v=20261223-13/);
+});
