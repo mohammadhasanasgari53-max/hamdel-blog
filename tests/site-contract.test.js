@@ -265,8 +265,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.ok(html.includes("styles.css?v=20261223-18"));
-  assert.ok(html.includes("app.js?v=20261223-18"));
+  assert.ok(html.includes("styles.css?v=20261223-19"));
+  assert.ok(html.includes("app.js?v=20261223-19"));
 });
 
 
@@ -282,8 +282,8 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 });
 
 test("frontend cache version reflects final API validation changes", () => {
-  assert.ok(html.includes("styles.css?v=20261223-18"));
-  assert.ok(html.includes("app.js?v=20261223-18"));
+  assert.ok(html.includes("styles.css?v=20261223-19"));
+  assert.ok(html.includes("app.js?v=20261223-19"));
 });
 
 
@@ -472,4 +472,23 @@ test("version 2 renders threaded replies and supports individual notification re
   assert.match(js, /encodeURIComponent\(n\.id\)/);
   assert.match(js, /unread=items\.filter/);
   assert.match(worker, /path\.startsWith\("\/api\/notifications\/"\)&&method==="PATCH"/);
+});
+
+
+test("email requests discard unusable one-time tokens when the provider fails without exposing account existence", () => {
+  assert.match(worker, /if\(!response\.ok\)console\.warn\("Email provider request failed with status"/);
+  assert.match(worker, /catch\(error\)\{\s*console\.warn\("Email provider request failed"\);\s*return false/);
+  assert.match(worker, /if\(!sent\)await env\.DB\.prepare\("DELETE FROM email_tokens WHERE user_id=\? AND purpose='verify_email'"/);
+  assert.match(worker, /if\(!sent\)await env\.DB\.prepare\("DELETE FROM email_tokens WHERE user_id=\? AND purpose='reset_password'"/);
+  assert.equal((worker.match(/message:"درخواست بررسی شد\. اگر حسابی با این ایمیل وجود داشته باشد و ارسال ایمیل موفق باشد/g)||[]).length,2);
+  assert.match(js, /emailRequestStatus:/);
+});
+
+test("screen-reader users receive focus at the heading after in-app navigation", () => {
+  assert.match(js, /function focusSection\(id\)/);
+  assert.match(js, /heading\.focus\(\{preventScroll:true\}\)/);
+  assert.match(js, /focusSection\("account"\)/);
+  assert.match(js, /focusSection\(id\)/);
+  assert.match(js, /focusSection\("post-view"\)/);
+  assert.match(css, /\.route-focus:focus/);
 });
