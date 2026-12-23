@@ -42,6 +42,7 @@ async function currentUser(req,env){
 }
 const publicUser=u=>({id:u.id,username:u.username,display_name:u.display_name,bio:u.bio||"",role:u.role});
 const adminUser=u=>u&&u.role==="admin";
+async function auditAdmin(env,actor,action,entityType,entityId,details={}){await env.DB.prepare("INSERT INTO admin_audit_logs(id,actor_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?,?)").bind(uid(),actor?.id||null,action,entityType,entityId||"",JSON.stringify(details)).run();}
 async function saveTaxonomy(postId,categoryId,tags,env){
  const statements=[
   env.DB.prepare("DELETE FROM post_categories WHERE post_id=?").bind(postId),
@@ -242,6 +243,11 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     for(const key of ["public_registration_enabled","comments_require_approval"]){writes.push(env.DB.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key,d[key]===false?"false":"true"));}
     await env.DB.batch(writes);return json({ok:true});
    }
+   if(path==="/api/admin/audit"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT a.id,a.action,a.entity_type,a.entity_id,a.details,a.created_at,u.username,u.display_name FROM admin_audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 100").all();
+    return json({events:r.results||[]});
+   }
    if(path==="/api/admin/overview"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     const [users,posts,published,drafts,pending,comments,views,reports]=await Promise.all([
@@ -284,6 +290,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
      if((count?.n||0)<=1)return json({error:"آخرین مدیر سایت قابل حذف نیست."},409);
     }
     await env.DB.prepare("DELETE FROM users WHERE id=?").bind(id).run();
+    await auditAdmin(env,user,"user.delete","user",id,{role:target.role});
     return json({ok:true});
    }
    if(path.startsWith("/api/admin/users/")&&method==="PATCH"){
@@ -315,6 +322,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!writes.length)return json({error:"هیچ تغییری برای ذخیره ارسال نشده است."},400);
     if(id!==user.id)writes.push(env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id));
     await env.DB.batch(writes);
+    await auditAdmin(env,user,"user.update","user",id,{fields:Object.keys(d)});
     return json({ok:true,email_verification_required:Object.hasOwn(d,"email")&&clean(d.email,190).toLowerCase()!==target.email});
    }
    if(path==="/api/admin/posts"&&method==="GET"){
@@ -355,6 +363,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const id=path.slice("/api/admin/comments/".length),d=await readBody(request);
     if(!["pending","approved","hidden"].includes(d?.status))return json({error:"وضعیت دیدگاه معتبر نیست."},400);
     await env.DB.prepare("UPDATE comments SET status=? WHERE id=?").bind(d.status,id).run();
+    await auditAdmin(env,user,"comment.status","comment",id,{status:d.status});
     return json({ok:true});
    }
 
@@ -362,6 +371,31 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!user)return json({error:"ابتدا وارد حساب شو."},401);
     const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.cover_url,p.published_at,u.username,u.display_name FROM bookmarks b JOIN posts p ON p.id=b.post_id JOIN users u ON u.id=p.author_id WHERE b.user_id=? AND p.status='published' ORDER BY b.created_at DESC LIMIT 200").bind(user.id).all();
     return json({posts:r.results||[]});
+   }
+   if(path.startsWith("/api/posts/")&&path.endsWith("/revisions")&&method==="GET"){
+    if(!user)return json({error:"برای مشاهده تاریخچه وارد حساب شو."},401);
+    const id=decodeURIComponent(path.slice(11,-10));
+    const post=await env.DB.prepare("SELECT id,author_id FROM posts WHERE id=?").bind(id).first();
+    if(!post)return json({error:"نوشته پیدا نشد."},404);
+    if(post.author_id!==user.id&&user.role!=="admin")return json({error:"اجازه مشاهده تاریخچه این نوشته را نداری."},403);
+    const r=await env.DB.prepare("SELECT id,title,excerpt,language,status,cover_url,created_at,created_by FROM post_revisions WHERE post_id=? ORDER BY created_at DESC LIMIT 30").bind(id).all();
+    return json({revisions:r.results||[]});
+   }
+   if(path.startsWith("/api/posts/")&&path.endsWith("/restore")&&method==="POST"){
+    if(!user)return json({error:"برای بازیابی نسخه وارد حساب شو."},401);
+    const match=path.match(/^\\/api\\/posts\\/([^/]+)\\/revisions\\/([^/]+)\\/restore$/);
+    if(!match)return json({error:"نشانی بازیابی معتبر نیست."},400);
+    const postId=decodeURIComponent(match[1]),revisionId=decodeURIComponent(match[2]);
+    const post=await env.DB.prepare("SELECT * FROM posts WHERE id=?").bind(postId).first();
+    if(!post)return json({error:"نوشته پیدا نشد."},404);
+    if(post.author_id!==user.id&&user.role!=="admin")return json({error:"اجازه بازیابی این نوشته را نداری."},403);
+    const revision=await env.DB.prepare("SELECT * FROM post_revisions WHERE id=? AND post_id=?").bind(revisionId,postId).first();
+    if(!revision)return json({error:"نسخه موردنظر پیدا نشد."},404);
+    await env.DB.batch([
+     env.DB.prepare("INSERT INTO post_revisions(id,post_id,created_by,title,excerpt,body,language,status,cover_url) VALUES(?,?,?,?,?,?,?,?,?)").bind(uid(),postId,user.id,post.title,post.excerpt,post.body,post.language,post.status,post.cover_url||""),
+     env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,cover_url=?,scheduled_at=NULL,updated_at=? WHERE id=?").bind(revision.title,revision.excerpt,revision.body,revision.language,revision.status,revision.cover_url||"",new Date().toISOString(),postId)
+    ]);
+    return json({ok:true,message:"نسخه انتخاب‌شده بازیابی شد."});
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/bookmark")&&method==="POST"){
     if(!user)return json({error:"برای ذخیره نوشته وارد حساب شو."},401);
@@ -505,7 +539,11 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(title.length<3||body.length<20)return json({error:"عنوان یا متن نوشته کوتاه است."},400);
     const scheduledAt=typeof d.scheduled_at==="string"&&Number.isFinite(Date.parse(d.scheduled_at))&&Date.parse(d.scheduled_at)>Date.now()?new Date(d.scheduled_at).toISOString():null;
     const nextStatus=status==="published"&&!scheduledAt?"published":"draft";
-    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=?,scheduled_at=?,reading_minutes=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",nextStatus,new Date().toISOString(),nextStatus==="published"?(post.published_at||new Date().toISOString()):null,clean(d.cover_url,500),scheduledAt,Math.max(1,Math.ceil(body.trim().split(" ").length/220)),id).run();
+    const nextLanguage=d.language==="en"?"en":"fa",nextCover=clean(d.cover_url,500);
+    if(post.title!==title||post.excerpt!==excerpt||post.body!==body||post.language!==nextLanguage||post.status!==nextStatus||(post.cover_url||"")!==nextCover){
+     await env.DB.prepare("INSERT INTO post_revisions(id,post_id,created_by,title,excerpt,body,language,status,cover_url) VALUES(?,?,?,?,?,?,?,?,?)").bind(uid(),id,user.id,post.title,post.excerpt,post.body,post.language,post.status,post.cover_url||"").run();
+    }
+    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=?,scheduled_at=?,reading_minutes=? WHERE id=?").bind(title,excerpt,body,nextLanguage,nextStatus,new Date().toISOString(),nextStatus==="published"?(post.published_at||new Date().toISOString()):null,nextCover,scheduledAt,Math.max(1,Math.ceil(body.trim().split(" ").length/220)),id).run();
     if(d.category_id!==undefined||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true});
    }
