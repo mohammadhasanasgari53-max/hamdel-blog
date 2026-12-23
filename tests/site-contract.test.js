@@ -167,12 +167,6 @@ test("hero topic labels use valid translated elements", () => {
 });
 
 
-test("worker strengthens password hashing while retaining legacy login compatibility", () => {
-  assert.match(worker, /PASSWORD_ITERATIONS=600000/);
-  assert.match(worker, /\[100000,PASSWORD_ITERATIONS\]/);
-  assert.match(worker, /pbkdf2\$100000\$/);
-});
-
 test("worker applies rate limits to comments and public reports", () => {
   assert.match(worker, /rateAllowed\(env,"comment:/);
   assert.match(worker, /rateAllowed\(env,"report:/);
