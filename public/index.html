@@ -11,8 +11,8 @@
   <meta name="color-scheme" content="light dark">
   <title>فناوری بلاگ | آموزش و تجربه فناوری</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261223-13">
-  <script src="/app.js?v=20261223-13" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261223-14">
+  <script src="/app.js?v=20261223-14" defer></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skipMain">رفتن به محتوای اصلی</a>
@@ -101,7 +101,7 @@
         </form>
 
         <p id="registration-closed-notice" class="status" role="status" data-i18n="registrationClosed">ثبت‌نام عمومی فعلاً بسته است و پس از تکمیل اطلاعات مسئول سایت و راه تماس فعال خواهد شد.</p>
-        <form id="register-form" class="form-card" hidden>
+        <form id="register-form" class="form-card" novalidate hidden>
           <div class="form-heading"><span class="form-icon" aria-hidden="true">＋</span><div><h3 data-i18n="register">ساخت حساب</h3><p data-i18n="registerHint">برای نوشتن و مشارکت در گفت‌وگوها عضو شوید.</p></div></div>
           <label for="reg-display" data-i18n="display">نام نمایشی</label>
           <input id="reg-display" name="display_name" autocomplete="name" required maxlength="60">
@@ -110,7 +110,7 @@
           <label for="reg-email" data-i18n="email">ایمیل</label>
           <input id="reg-email" name="email" type="email" autocomplete="email" required>
           <label for="reg-password" data-i18n="password12">گذرواژه (حداقل ۱۲ نویسه)</label>
-          <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+          <div class="password-field"><input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button id="reg-password-toggle" class="button button-outline password-toggle" type="button" aria-controls="reg-password" aria-pressed="false" data-i18n="showPassword">نمایش گذرواژه</button></div>
           <button class="button button-primary" type="submit" data-i18n="register">ساخت حساب</button>
         </form>
       </div>
@@ -154,7 +154,7 @@
         </form>
         <p id="account-security-status" class="status" role="status" aria-live="polite"></p>
       </div>
-      <p id="auth-status" class="status" role="status" aria-live="polite"></p>
+      <p id="auth-status" class="status" role="alert" aria-live="assertive" aria-atomic="true"></p>
     </section>
 
     <section id="editor" class="panel workspace-panel hidden" aria-labelledby="editor-title">

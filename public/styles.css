@@ -321,6 +321,10 @@ main { width: min(1180px, calc(100% - 2.5rem)); margin: 0 auto; }
 .workspace-panel { scroll-margin-top: 6rem; }
 .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .form-card { display: grid; gap: .65rem; padding: 1.2rem; border: 1px solid var(--border); border-radius: .95rem; background: var(--surface); }
+.password-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: stretch; }
+.password-field input { min-width: 0; }
+.password-toggle { white-space: nowrap; }
+@media (max-width: 420px) { .password-field { grid-template-columns: 1fr; } }
 .form-heading { display: flex; align-items: center; gap: .8rem; margin-bottom: .3rem; }
 .form-heading h3 { margin: 0; }
 .form-heading p { margin: .1rem 0 0; color: var(--muted); font-size: .85rem; }

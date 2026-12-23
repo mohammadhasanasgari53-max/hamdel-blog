@@ -47,7 +47,7 @@ test("public registration stays closed unless the operator explicitly enables it
   assert.match(worker, /PUBLIC_REGISTRATION_ENABLED!=="true"/);
   assert.match(worker, /registration_enabled:env\.PUBLIC_REGISTRATION_ENABLED==="true"/);
   assert.match(html, /id="registration-closed-notice"/);
-  assert.match(html, /id="register-form" class="form-card" hidden/);
+  assert.match(html, /id="register-form" class="form-card" novalidate hidden/);
   assert.match(js, /async function loadPublicConfig/);
   assert.match(js, /registrationClosed:/);
   assert.match(js, /form\.hidden=!enabled/);
@@ -264,8 +264,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.ok(html.includes("styles.css?v=20261223-13"));
-  assert.ok(html.includes("app.js?v=20261223-13"));
+  assert.ok(html.includes("styles.css?v=20261223-14"));
+  assert.ok(html.includes("app.js?v=20261223-14"));
 });
 
 
@@ -281,8 +281,8 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 });
 
 test("frontend cache version reflects final API validation changes", () => {
-  assert.ok(html.includes("styles.css?v=20261223-13"));
-  assert.ok(html.includes("app.js?v=20261223-13"));
+  assert.ok(html.includes("styles.css?v=20261223-14"));
+  assert.ok(html.includes("app.js?v=20261223-14"));
 });
 
 
@@ -305,4 +305,17 @@ test("legal pages disclose the verified site operator, privacy contact, and actu
   assert.ok(privacy.includes("up to 14 days"));
   assert.ok(terms.includes("parent or guardian"));
   assert.ok(terms.includes("Comments may require administrator approval"));
+});
+
+
+test("registration password visibility and screen-reader-friendly validation are available", () => {
+  assert.match(html, /id="register-form" class="form-card" novalidate hidden/);
+  assert.match(html, /id="reg-password-toggle"[^>]*aria-controls="reg-password"[^>]*aria-pressed="false"/);
+  assert.match(html, /id="auth-status" class="status" role="alert" aria-live="assertive"/);
+  assert.match(js, /function syncRegistrationPasswordToggle\(\)/);
+  assert.match(js, /input\.type=input\.type==="password"\?"text":"password"/);
+  assert.match(js, /if\(!form\.checkValidity\(\)\)/);
+  assert.match(js, /active\.blur\(\)/);
+  assert.match(js, /registrationValidation:/);
+  assert.match(css, /\.password-field/);
 });
