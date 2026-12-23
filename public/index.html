@@ -154,6 +154,7 @@
         </div>
         <label for="post-tags" data-i18n="tags">برچسب‌ها (با ویرگول جدا کن)</label><input id="post-tags" maxlength="300">
         <label for="post-cover" data-i18n="cover">نشانی تصویر شاخص (اختیاری)</label><input id="post-cover" type="url" maxlength="500" inputmode="url">
+         <label for="post-schedule">زمان‌بندی انتشار (اختیاری)</label><input id="post-schedule" type="datetime-local">
         <label for="post-body" data-i18n="body">متن نوشته</label><textarea id="post-body" rows="14" minlength="20" maxlength="30000" required></textarea>
         <div class="form-actions"><button type="submit" class="button button-outline" data-status="draft" data-i18n="saveDraft">ذخیره پیش‌نویس</button><button type="submit" class="button button-primary" data-status="published" data-i18n="publish">انتشار نوشته</button></div>
       </form>
@@ -163,6 +164,7 @@
     <section id="my-posts" class="panel workspace-panel hidden" aria-labelledby="my-posts-title">
       <div class="section-heading"><div><p class="section-kicker">YOUR ARTICLES</p><h2 id="my-posts-title" data-i18n="myPosts">نوشته‌های من</h2></div></div>
       <div id="my-post-list"></div>
+       <h3>نوشته‌های ذخیره‌شده</h3><div id="bookmark-list"></div>
     </section>
 
     <section id="admin-setup" class="panel workspace-panel hidden" aria-labelledby="admin-setup-title">
@@ -178,6 +180,7 @@
       <h3 data-i18n="users">کاربران</h3><div id="admin-users"></div>
       <h3 data-i18n="managePosts">مدیریت نوشته‌ها</h3><div id="admin-posts"></div>
       <h3 data-i18n="manageComments">مدیریت دیدگاه‌ها</h3><div id="admin-comments"></div>
+       <h3>گزارش‌های کاربران</h3><div id="admin-reports"></div>
       <h3 data-i18n="categories">دسته‌بندی‌ها</h3><div id="admin-categories"></div>
       <form id="category-form" class="form-card"><label for="category-fa" data-i18n="categoryFa">نام فارسی دسته</label><input id="category-fa" required maxlength="60"><label for="category-en" data-i18n="categoryEn">نام انگلیسی دسته</label><input id="category-en" required maxlength="60"><button type="submit" class="button button-primary" data-i18n="addCategory">افزودن دسته</button></form>
     </section>
@@ -227,7 +230,7 @@
     <section id="post-view" class="panel article-panel hidden" aria-labelledby="post-view-title">
       <button id="back-posts" class="button button-outline" type="button" data-i18n="back">بازگشت به نوشته‌ها</button>
       <article id="post-content" class="article-content"></article>
-      <div class="article-actions"><button id="like-post" class="button button-outline" type="button" data-i18n="like">پسندیدن</button><span id="like-count" class="like-count" aria-live="polite"></span></div>
+      <div class="article-actions"><button id="bookmark-post" class="button button-outline" type="button">ذخیره نوشته</button><button id="report-post" class="button button-outline" type="button">گزارش نوشته</button><button id="like-post" class="button button-outline" type="button" data-i18n="like">پسندیدن</button><span id="like-count" class="like-count" aria-live="polite"></span></div>
       <section class="comments-section" aria-labelledby="comments-title">
         <h3 id="comments-title" data-i18n="comments">دیدگاه‌ها</h3><div id="comments-list"></div>
         <form id="comment-form" class="form-card"><label for="comment-body" data-i18n="writeComment">دیدگاه خود را بنویسید</label><textarea id="comment-body" rows="4" maxlength="2000" required></textarea><button type="submit" class="button button-primary" data-i18n="sendComment">ارسال دیدگاه</button></form>
