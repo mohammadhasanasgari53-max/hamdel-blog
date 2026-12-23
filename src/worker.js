@@ -296,10 +296,10 @@ export default {async fetch(request,env){
    }
    if(path==="/api/my/posts"&&method==="GET"){
     if(!user)return json({error:"وارد حساب شو."},401);
-    const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,
+    const r=await env.DB.prepare(`SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,
  (SELECT pc.category_id FROM post_categories pc WHERE pc.post_id=p.id LIMIT 1) AS category_id,
  (SELECT json_group_array(t.name) FROM post_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.post_id=p.id) AS tags_json
- FROM posts p WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 100").bind(user.id).all();
+ FROM posts p WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 100`).bind(user.id).all();
     return json({posts:r.results||[]});
    }
    return json({error:"Not found"},404);
