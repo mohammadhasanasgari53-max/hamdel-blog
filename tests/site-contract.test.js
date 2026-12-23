@@ -462,3 +462,13 @@ test("admin backup export is protected, bounded and excludes authentication secr
   assert.match(html, /backupLimit/);
   assert.match(js, /backupDownload/);
 });
+
+
+test("version 2 renders threaded replies and supports individual notification read state", () => {
+  assert.match(js, /const commentMap=new Map\(d\.comments\.map/);
+  assert.match(js, /comment-replies/);
+  assert.match(js, /Mark as read/);
+  assert.match(js, /\/api\/notifications\/\"\+encodeURIComponent\(n\.id\)/);
+  assert.match(js, /unread=items\.filter/);
+  assert.match(worker, /path\.startsWith\("\/api\/notifications\/"\)&&method==="PATCH"/);
+});
