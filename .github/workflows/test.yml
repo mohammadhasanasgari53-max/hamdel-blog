@@ -27,5 +27,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Check patch whitespace
+        run: git diff --check
       - name: Validate JavaScript syntax and site contracts
         run: node --check src/worker.js && node --check public/app.js && node --test tests/site-contract.test.js
