@@ -526,6 +526,16 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const id=path.slice("/api/admin/categories/".length);await env.DB.prepare("DELETE FROM categories WHERE id=?").bind(id).run();await auditAdmin(env,user,"category.delete","category",id); 
     return json({ok:true});
    }
+   if(path==="/api/search/suggestions"&&method==="GET"){
+    const q=normalizeSearch(clean(url.searchParams.get("q"),80));
+    if(q.length<2)return json({suggestions:[]});
+    const terms=[...new Set(q.split(" ").filter(Boolean))].slice(0,4);
+    const title=searchColumn("p.title"),excerpt=searchColumn("p.excerpt");
+    const where=["p.status='published'",...terms.map(()=>"("+title+" LIKE ? OR "+excerpt+" LIKE ?)")];
+    const bindings=[];for(const term of terms)bindings.push("%"+term+"%","%"+term+"%");
+    const result=await env.DB.prepare("SELECT p.title,p.slug FROM posts p WHERE "+where.join(" AND ")+" ORDER BY CASE WHEN "+title+" LIKE ? THEN 0 ELSE 1 END,p.published_at DESC LIMIT 6").bind(...bindings,q+"%").all();
+    return json({suggestions:(result.results||[]).map(row=>({title:row.title,slug:row.slug}))});
+   }
    if(path==="/api/posts"&&method==="GET"){
     const rawQuery=clean(url.searchParams.get("q"),100);
     const q=normalizeSearch(rawQuery);
