@@ -332,3 +332,17 @@ test("administrator control center supports site settings, editing, and moderati
   assert.match(worker,/comments_require_approval/);
   assert.match(worker,/public_registration_enabled/);
 });
+
+
+test("admin user management supports profile edits, safe reset emails and guarded deletion", () => {
+  assert.match(worker, /\/api\/admin\/users\//);
+  assert.match(worker, /password-reset/);
+  assert.match(worker, /issueEmailToken\(env,target,"reset_password"\)/);
+  assert.match(worker, /password_hash/);
+  assert.match(worker, /DELETE FROM users WHERE id=\?/);
+  assert.match(worker, /آخرین مدیر سایت قابل حذف نیست/);
+  assert.match(worker, /email_verified=CASE WHEN/);
+  assert.match(js, /Send password reset link/);
+  assert.match(js, /ویرایش اطلاعات کاربر/);
+  assert.match(js, /DELETE/);
+});

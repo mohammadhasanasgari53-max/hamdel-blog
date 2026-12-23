@@ -261,20 +261,61 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const r=await env.DB.prepare("SELECT id,username,display_name,email,role,created_at FROM users ORDER BY created_at DESC LIMIT 200").all();
     return json({users:r.results||[]});
    }
+   if(path.startsWith("/api/admin/users/")&&path.endsWith("/password-reset")&&method==="POST"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/users/".length,-"/password-reset".length);
+    const target=await env.DB.prepare("SELECT id,email FROM users WHERE id=?").bind(id).first();
+    if(!target)return json({error:"کاربر پیدا نشد."},404);
+    if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return json({error:"سرویس ارسال ایمیل برای بازنشانی گذرواژه پیکربندی نشده است."},503);
+    if(!await rateAllowed(env,"admin-reset:"+user.id+":"+id,3,3600))return json({error:"تعداد درخواست‌های بازنشانی برای این کاربر بیش از حد مجاز است."},429);
+    const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/#reset="+encodeURIComponent(token);
+    const sent=await sendMail(env,target.email,"پیوند بازنشانی گذرواژه فناوری بلاگ",'<p>مدیر سایت درخواست ارسال پیوند امن بازنشانی گذرواژه را ثبت کرده است.</p><p><a href="'+link+'">تعیین گذرواژه جدید</a></p><p>این پیوند تا یک ساعت اعتبار دارد و فقط یک بار قابل استفاده است. اگر این درخواست را انتظار نداشتی، آن را نادیده بگیر.</p>');
+    if(!sent){await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose='reset_password'").bind(id).run();return json({error:"ارسال ایمیل بازنشانی انجام نشد."},502);}
+    return json({ok:true});
+   }
+   if(path.startsWith("/api/admin/users/")&&method==="DELETE"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/users/".length);
+    if(id===user.id)return json({error:"مدیر نمی‌تواند حساب فعال خودش را از این بخش حذف کند."},409);
+    const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(id).first();
+    if(!target)return json({error:"کاربر پیدا نشد."},404);
+    if(target.role==="admin"){
+     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin'").first();
+     if((count?.n||0)<=1)return json({error:"آخرین مدیر سایت قابل حذف نیست."},409);
+    }
+    await env.DB.prepare("DELETE FROM users WHERE id=?").bind(id).run();
+    return json({ok:true});
+   }
    if(path.startsWith("/api/admin/users/")&&method==="PATCH"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
-    const id=path.slice("/api/admin/users/".length),d=await readBody(request),role=d?.role;
-    if(!["author","admin"].includes(role))return json({error:"نقش انتخاب‌شده معتبر نیست."},400);
-    if(id===user.id&&role!=="admin")return json({error:"نمی‌توانی نقش مدیریتی حساب فعلی را حذف کنی."},409);
-    if(role!=="admin"){
-     const target=await env.DB.prepare("SELECT role FROM users WHERE id=?").bind(id).first();
-     if(target?.role==="admin"){
+    const id=path.slice("/api/admin/users/".length),d=await readBody(request);
+    if(!d)return json({error:"داده ارسالی معتبر نیست."},400);
+    const target=await env.DB.prepare("SELECT id,role,username,email FROM users WHERE id=?").bind(id).first();
+    if(!target)return json({error:"کاربر پیدا نشد."},404);
+    const writes=[];
+    if(Object.hasOwn(d,"display_name")||Object.hasOwn(d,"username")||Object.hasOwn(d,"email")){
+     const display=clean(d.display_name,60),username=clean(d.username,30).toLowerCase(),email=clean(d.email,190).toLowerCase();
+     if(!display||!/^[a-z0-9_]{3,30}$/.test(username)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"نام نمایشی، نام کاربری معتبر و ایمیل معتبر لازم است."},400);
+     const duplicate=await env.DB.prepare("SELECT id FROM users WHERE (username=? OR email=?) AND id<>?").bind(username,email,id).first();
+     if(duplicate)return json({error:"نام کاربری یا ایمیل واردشده قبلاً استفاده شده است."},409);
+     const emailChanged=email!==target.email;
+     writes.push(env.DB.prepare("UPDATE users SET display_name=?,username=?,email=?,email_verified=CASE WHEN ?=1 THEN 0 ELSE email_verified END WHERE id=?").bind(display,username,email,emailChanged?1:0,id));
+     if(emailChanged)writes.push(env.DB.prepare("DELETE FROM email_tokens WHERE user_id=?").bind(id));
+    }
+    if(Object.hasOwn(d,"role")){
+     const role=d.role;
+     if(!["author","admin"].includes(role))return json({error:"نقش انتخاب‌شده معتبر نیست."},400);
+     if(id===user.id&&role!=="admin")return json({error:"نمی‌توانی نقش مدیریتی حساب فعلی را حذف کنی."},409);
+     if(role!=="admin"&&target.role==="admin"){
       const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin'").first();
       if((count?.n||0)<=1)return json({error:"نمی‌توان آخرین مدیر را تنزل داد."},409);
      }
+     writes.push(env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(role,id));
     }
-    await env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(role,id).run();
-    return json({ok:true});
+    if(!writes.length)return json({error:"هیچ تغییری برای ذخیره ارسال نشده است."},400);
+    if(id!==user.id)writes.push(env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id));
+    await env.DB.batch(writes);
+    return json({ok:true,email_verification_required:Object.hasOwn(d,"email")&&clean(d.email,190).toLowerCase()!==target.email});
    }
    if(path==="/api/admin/posts"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);

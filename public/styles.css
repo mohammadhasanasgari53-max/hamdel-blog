@@ -516,3 +516,13 @@ button:disabled,.button[aria-disabled="true"]{cursor:not-allowed;opacity:.65}
 .site-announcement{width:min(100% - 2rem,1080px);margin:1rem auto 0;padding:.85rem 1rem;border:1px solid var(--accent);border-radius:.8rem;background:var(--surface-soft);color:var(--text);font-weight:700;line-height:1.8}
 .admin-row[hidden]{display:none}
 @media(max-width:650px){.admin-settings-grid{grid-template-columns:1fr}.admin-settings-grid button{grid-column:auto}.admin-row{display:grid;grid-template-columns:1fr;align-items:stretch}.admin-row>*{width:100%}}
+
+.admin-user-row{display:flex;flex-wrap:wrap;gap:.65rem;align-items:flex-start;padding:1rem 0;border-bottom:1px solid var(--border)}
+.admin-user-info{display:flex;flex:1 1 100%;flex-direction:column;gap:.25rem;min-width:0;overflow-wrap:anywhere}
+.admin-user-info span{color:var(--muted);font-size:.94rem}
+.admin-user-edit{flex:1 1 100%;padding:.65rem;border:1px solid var(--border);border-radius:.65rem}
+.admin-user-edit summary{cursor:pointer;font-weight:700;padding:.35rem}
+.admin-user-edit-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;padding-top:.8rem}
+.admin-user-edit-form label{display:flex;flex-direction:column;gap:.3rem}
+.admin-user-edit-form button{grid-column:1/-1}
+@media(max-width:600px){.admin-user-edit-form{grid-template-columns:1fr}.admin-user-edit-form button{grid-column:auto}}
