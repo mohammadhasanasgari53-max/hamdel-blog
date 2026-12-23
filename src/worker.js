@@ -21,7 +21,14 @@ const verifyPassword=async(password,stored)=>{
   return a.length===b.length&&a.every((v,i)=>v===b[i]);
  }catch{return false}
 };
-const readBody=async req=>{try{return await req.json()}catch{return null}};
+const MAX_JSON_BODY_BYTES=262144;
+const readBody=async req=>{
+ const declared=Number(req.headers.get("content-length")||0);
+ if(declared>MAX_JSON_BODY_BYTES)throw new RangeError("request_body_too_large");
+ const raw=await req.text();
+ if(new TextEncoder().encode(raw).byteLength>MAX_JSON_BODY_BYTES)throw new RangeError("request_body_too_large");
+ try{return JSON.parse(raw)}catch{return null}
+};
 const clean=(v,max)=>typeof v==="string"?v.trim().slice(0,max):"";
 const cookie=(req,name)=>((req.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="))||"").slice(name.length+1);
 const sessionCookie=(token,maxAge)=>cookieName+"="+token+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+maxAge;
@@ -63,9 +70,11 @@ async function sendMail(env,to,subject,html){
 }
 async function issueEmailToken(env,user,purpose){
  const raw=b64(crypto.getRandomValues(new Uint8Array(32))),tokenHash=await hash(raw),id=uid();
- await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose=?").bind(user.id,purpose).run();
  const expires=new Date(Date.now()+3600000).toISOString();
- await env.DB.prepare("INSERT INTO email_tokens(id,user_id,token_hash,purpose,expires_at) VALUES(?,?,?,?,?)").bind(id,user.id,tokenHash,purpose,expires).run();
+ await env.DB.batch([
+  env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose=?").bind(user.id,purpose),
+  env.DB.prepare("INSERT INTO email_tokens(id,user_id,token_hash,purpose,expires_at) VALUES(?,?,?,?,?)").bind(id,user.id,tokenHash,purpose,expires)
+ ]);
  return raw;
 }
 
@@ -133,14 +142,17 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!email)return json({error:"ایمیل معتبر لازم است."},400);
     if(!await rateAllowed(env,"verify:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
     const target=await env.DB.prepare("SELECT id,email,email_verified FROM users WHERE email=?").bind(email).first();
-    if(target&&!target.email_verified){const token=await issueEmailToken(env,target,"verify_email"),link=url.origin+"/?verify="+encodeURIComponent(token);await sendMail(env,target.email,"تأیید ایمیل فناوری بلاگ",'<p>برای تأیید ایمیل روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
+    if(target&&!target.email_verified){const token=await issueEmailToken(env,target,"verify_email"),link=url.origin+"/#verify="+encodeURIComponent(token);await sendMail(env,target.email,"تأیید ایمیل فناوری بلاگ",'<p>برای تأیید ایمیل روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
     return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، پیوند تأیید ارسال می‌شود."});
    }
    if(path==="/api/auth/verify-email"&&method==="POST"){
-    const d=await readBody(request),token=clean(d?.token,100),tokenHash=await hash(token);
-    const row=await env.DB.prepare("SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='verify_email' AND expires_at>?").bind(tokenHash,new Date().toISOString()).first();
-    if(!row)return json({error:"پیوند تأیید منقضی یا نامعتبر است."},400);
-    await env.DB.batch([env.DB.prepare("UPDATE users SET email_verified=1 WHERE id=?").bind(row.user_id),env.DB.prepare("DELETE FROM email_tokens WHERE token_hash=?").bind(tokenHash)]);
+    if(!await rateAllowed(env,"verify-complete:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),10,900))return json({error:"تعداد تلاش‌های تأیید ایمیل بیش از حد مجاز است. بعداً دوباره تلاش کن."},429);
+    const d=await readBody(request),token=clean(d?.token,100),tokenHash=await hash(token),now=new Date().toISOString();
+    const results=await env.DB.batch([
+     env.DB.prepare("UPDATE users SET email_verified=1 WHERE id=(SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='verify_email' AND expires_at>?)").bind(tokenHash,now),
+     env.DB.prepare("DELETE FROM email_tokens WHERE token_hash=? AND purpose='verify_email' AND expires_at>?").bind(tokenHash,now)
+    ]);
+    if(!(results?.[0]?.meta?.changes>0))return json({error:"پیوند تأیید منقضی یا نامعتبر است."},400);
     return json({ok:true,message:"ایمیل با موفقیت تأیید شد."});
    }
    if(path==="/api/auth/password-reset/request"&&method==="POST"){
@@ -149,15 +161,23 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!email)return json({error:"ایمیل معتبر لازم است."},400);
     if(!await rateAllowed(env,"reset:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
     const target=await env.DB.prepare("SELECT id,email FROM users WHERE email=?").bind(email).first();
-    if(target){const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/?reset="+encodeURIComponent(token);await sendMail(env,target.email,"بازیابی گذرواژه فناوری بلاگ",'<p>برای تعیین گذرواژه تازه روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
+    if(target){const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/#reset="+encodeURIComponent(token);await sendMail(env,target.email,"بازیابی گذرواژه فناوری بلاگ",'<p>برای تعیین گذرواژه تازه روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
     return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، دستورالعمل بازیابی ارسال می‌شود."});
    }
    if(path==="/api/auth/password-reset/complete"&&method==="POST"){
+    if(!await rateAllowed(env,"reset-complete:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),10,900))return json({error:"تعداد تلاش‌های بازیابی بیش از حد مجاز است. بعداً دوباره تلاش کن."},429);
     const d=await readBody(request),token=clean(d?.token,100),password=typeof d?.password==="string"?d.password:"";
     if(password.length<12||password.length>128)return json({error:"گذرواژه باید بین ۱۲ تا ۱۲۸ نویسه باشد."},400);
-    const tokenHash=await hash(token),row=await env.DB.prepare("SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?").bind(tokenHash,new Date().toISOString()).first();
-    if(!row)return json({error:"پیوند بازیابی منقضی یا نامعتبر است."},400);
-    await env.DB.batch([env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await passwordHash(password),row.user_id),env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(row.user_id),env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose='reset_password'").bind(row.user_id)]);
+    const tokenHash=await hash(token),now=new Date().toISOString();
+    const valid=await env.DB.prepare("SELECT 1 AS yes FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?").bind(tokenHash,now).first();
+    if(!valid)return json({error:"پیوند بازیابی منقضی یا نامعتبر است."},400);
+    const nextHash=await passwordHash(password);
+    const results=await env.DB.batch([
+     env.DB.prepare("UPDATE users SET password_hash=? WHERE id=(SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?)").bind(nextHash,tokenHash,now),
+     env.DB.prepare("DELETE FROM sessions WHERE user_id=(SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?)").bind(tokenHash,now),
+     env.DB.prepare("DELETE FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?").bind(tokenHash,now)
+    ]);
+    if(!(results?.[0]?.meta?.changes>0))return json({error:"پیوند بازیابی منقضی یا نامعتبر است."},400);
     return json({ok:true,message:"گذرواژه تغییر کرد. اکنون وارد حساب شو."});
    }
 
@@ -208,6 +228,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    if(path==="/api/admin/bootstrap"&&method==="POST"){
     if(!user)return json({error:"ابتدا وارد حساب شو."},401);
     if(!env.ADMIN_BOOTSTRAP_SECRET)return json({error:"کلید راه‌اندازی مدیر هنوز در تنظیمات سرور ثبت نشده است."},503);
+    if(!await rateAllowed(env,"admin-bootstrap:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),5,3600))return json({error:"تعداد تلاش‌های راه‌اندازی مدیر بیش از حد مجاز است. بعداً دوباره تلاش کن."},429);
     if(request.headers.get("x-admin-bootstrap-key")!==env.ADMIN_BOOTSTRAP_SECRET)return json({error:"کلید راه‌اندازی نادرست است."},403);
     const nonce=uid();
     const results=await env.DB.batch([
@@ -467,5 +488,5 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    headers.set("content-security-policy","default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; upgrade-insecure-requests");
   }
   return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
- }catch(e){const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,stage,message:e?.message,stack:e?.stack});return json({error:"خطای داخلی سرویس. دوباره تلاش کن.",reference},500);}
+ }catch(e){if(e instanceof RangeError&&e.message==="request_body_too_large")return json({error:"حجم درخواست بیش از حد مجاز است."},413);if(e instanceof URIError)return json({error:"نشانی درخواست معتبر نیست."},400);const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,stage,message:e?.message,stack:e?.stack});return json({error:"خطای داخلی سرویس. دوباره تلاش کن.",reference},500);}
 }};
