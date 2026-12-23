@@ -1,0 +1,1 @@
+(function(){try{const theme=localStorage.getItem("hb-theme");if(["light","dark","contrast"].includes(theme))document.documentElement.dataset.theme=theme;}catch{}})();

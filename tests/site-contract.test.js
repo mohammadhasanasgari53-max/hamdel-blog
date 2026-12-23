@@ -7,6 +7,8 @@ const html = read("../public/index.html");
 const js = read("../public/app.js");
 const css = read("../public/styles.css");
 const worker = read("../src/worker.js");
+const privacy = read("../public/privacy.html");
+const terms = read("../public/terms.html");
 
 test("all static DOM IDs used by the app exist exactly once", () => {
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
@@ -28,7 +30,7 @@ test("homepage includes accessible document landmarks and labels", () => {
 });
 
 test("all referenced local assets exist", () => {
-  for (const asset of ["../public/styles.css", "../public/app.js", "../public/favicon.svg"]) {
+  for (const asset of ["../public/styles.css", "../public/app.js", "../public/favicon.svg", "../public/privacy.html", "../public/terms.html", "../public/legal.css", "../public/legal.js"]) {
     assert.equal(existsSync(new URL(asset, import.meta.url)), true, asset + " is missing");
   }
   assert.match(html, /href="\/styles\.css/);
@@ -271,4 +273,22 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 test("frontend cache version reflects final API validation changes", () => {
   assert.ok(html.includes("styles.css?v=20261223-13"));
   assert.ok(html.includes("app.js?v=20261223-13"));
+});
+
+
+test("public legal pages exist in Persian and English and are linked from the footer", () => {
+  assert.ok(html.includes('href="/privacy.html" data-i18n="privacyPolicy"'));
+  assert.ok(html.includes('href="/terms.html" data-i18n="termsOfUse"'));
+  assert.ok(privacy.includes('id="fa-policy"'));
+  assert.ok(privacy.includes('id="en-policy"'));
+  assert.ok(terms.includes('id="fa-terms"'));
+  assert.ok(terms.includes('id="en-terms"'));
+});
+
+test("legal pages disclose operator-contact placeholders and actual data practices", () => {
+  assert.ok(privacy.includes("[real contact email]"));
+  assert.ok(privacy.includes("Cloudflare Workers and D1"));
+  assert.ok(privacy.includes("up to 14 days"));
+  assert.ok(terms.includes("parent or guardian"));
+  assert.ok(terms.includes("Comments may require administrator approval"));
 });
