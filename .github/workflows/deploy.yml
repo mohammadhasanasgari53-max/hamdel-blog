@@ -1,4 +1,4 @@
-name: Deploy Hamdel Blog
+name: Deploy Technology Blog
 
 on:
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 migrations apply hamdel-blog-db --remote
 
-      - name: Deploy Hamdel Blog Worker
+      - name: Deploy Technology Blog Worker
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
