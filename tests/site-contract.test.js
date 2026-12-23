@@ -503,7 +503,7 @@ test("Persian and English dictionaries stay in sync and every static translation
   const referenced = [...html.matchAll(/data-i18n(?:-(?:aria|placeholder|title|content))?="([^"]+)"/g)].map((item) => item[1]);
   assert.deepEqual([...new Set(referenced.filter((key) => !available.has(key)))], [], "HTML translation references must exist in both dictionaries");
   assert.match(js, /document\.documentElement\.lang=lang/);
-  assert.match(js, /document\.documentElement\.dir=lang===\"fa\"\?\"rtl\":\"ltr\"/);
+  assert.match(js, /document\.documentElement\.dir=lang==="fa"\?"rtl":"ltr"/);
   assert.match(js, /meta\[data-i18n-content\]/);
 });
 
