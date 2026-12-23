@@ -382,3 +382,13 @@ test("administrator audit records password reset, settings, post, comment, and c
     '"category.delete"'
   ]) assert.ok(worker.includes(action), "missing audit event " + action);
 });
+
+\ntest("SEO exposes robots, a dynamic published-post sitemap, and crawlable canonical post pages", () => {
+  assert.match(worker, /path==="\\/robots\\.txt"/);
+  assert.match(worker, /path==="\\/sitemap\\.xml"/);
+  assert.match(worker, /FROM posts WHERE status='published'/);
+  assert.match(worker, /rel="canonical"/);
+  assert.match(worker, /og:url/);
+  assert.match(worker, /seoPostMatch/);
+  assert.match(js, /pathPost=location\\.pathname\\.match/);
+});
