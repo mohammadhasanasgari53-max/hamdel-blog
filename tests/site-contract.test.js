@@ -252,8 +252,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.match(html, /styles\.css\?v=20261223-13/);
-  assert.match(html, /app\.js\?v=20261223-13/);
+  assert.ok(html.includes("styles.css?v=20261223-13"));
+  assert.ok(html.includes("app.js?v=20261223-13"));
 });
 
 
