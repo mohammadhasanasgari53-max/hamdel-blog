@@ -37,11 +37,12 @@ const requireOrigin=(req,url)=>req.headers.get("Origin")===url.origin;
 async function currentUser(req,env){
  const token=cookie(req,cookieName);if(!token)return null;
  const tokenHash=await hash(token);
- const row=await env.DB.prepare("SELECT u.id,u.username,u.display_name,u.email,u.bio,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,new Date().toISOString()).first();
+ const row=await env.DB.prepare("SELECT u.id,u.username,u.display_name,u.email,u.bio,u.role,(SELECT sr.role_key FROM staff_roles sr WHERE sr.user_id=u.id) AS staff_role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,new Date().toISOString()).first();
  return row||null;
 }
-const publicUser=u=>({id:u.id,username:u.username,display_name:u.display_name,bio:u.bio||"",role:u.role});
+const publicUser=u=>({id:u.id,username:u.username,display_name:u.display_name,bio:u.bio||"",role:u.role,staff_role:u.staff_role||null});
 const adminUser=u=>u&&u.role==="admin";
+const hasStaffPermission=(u,permission)=>!!u&&(u.role==="admin"||(u.staff_role==="editor"&&permission==="posts.manage")||(u.staff_role==="moderator"&&(permission==="comments.moderate"||permission==="reports.moderate")));
 async function auditAdmin(env,actor,action,entityType,entityId,details={}){await env.DB.prepare("INSERT INTO admin_audit_logs(id,actor_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?,?)").bind(uid(),actor?.id||null,action,entityType,entityId||"",JSON.stringify(details)).run();}
 async function saveTaxonomy(postId,categoryId,tags,env){
  const statements=[
@@ -299,7 +300,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path==="/api/admin/users"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
-    const r=await env.DB.prepare("SELECT id,username,display_name,email,role,created_at FROM users ORDER BY created_at DESC LIMIT 200").all();
+    const r=await env.DB.prepare("SELECT id,username,display_name,email,role,created_at,(SELECT role_key FROM staff_roles sr WHERE sr.user_id=users.id) AS staff_role FROM users ORDER BY created_at DESC LIMIT 200").all();
     return json({users:r.results||[]});
    }
    if(path.startsWith("/api/admin/users/")&&path.endsWith("/password-reset")&&method==="POST"){
@@ -355,19 +356,26 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
      }
      writes.push(env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(role,id));
     }
-    if(!writes.length)return json({error:"هیچ تغییری برای ذخیره ارسال نشده است."},400);
+    if(Object.hasOwn(d,"staff_role")){
+      const staffRole=d.staff_role;
+      if(!["",null,"editor","moderator"].includes(staffRole))return json({error:"نقش سازمانی معتبر نیست."},400);
+      if(target.role==="admin"&&staffRole)return json({error:"برای مدیر اصلی نیازی به نقش سازمانی جداگانه نیست."},409);
+      if(staffRole)writes.push(env.DB.prepare("INSERT INTO staff_roles(user_id,role_key,assigned_by) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET role_key=excluded.role_key,assigned_by=excluded.assigned_by,assigned_at=CURRENT_TIMESTAMP").bind(id,staffRole,user.id));
+      else writes.push(env.DB.prepare("DELETE FROM staff_roles WHERE user_id=?").bind(id));
+     }
+     if(!writes.length)return json({error:"هیچ تغییری برای ذخیره ارسال نشده است."},400);
     if(id!==user.id)writes.push(env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id));
     await env.DB.batch(writes);
-    await auditAdmin(env,user,"user.update","user",id,{fields:Object.keys(d)});
+    await auditAdmin(env,user,Object.hasOwn(d,"staff_role")?"user.staff_role.update":"user.update","user",id,{fields:Object.keys(d),staff_role:Object.hasOwn(d,"staff_role")?d.staff_role:undefined});
     return json({ok:true,email_verification_required:Object.hasOwn(d,"email")&&clean(d.email,190).toLowerCase()!==target.email});
    }
    if(path==="/api/admin/posts"&&method==="GET"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"posts.manage"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.status,p.created_at,p.updated_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id ORDER BY p.updated_at DESC LIMIT 200").all();
     return json({posts:r.results||[]});
    }
    if(path.startsWith("/api/admin/posts/")&&method==="GET"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"posts.manage"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const id=path.slice("/api/admin/posts/".length),p=await env.DB.prepare("SELECT * FROM posts WHERE id=?").bind(id).first();
     if(!p)return json({error:"نوشته پیدا نشد."},404);
     const category=await env.DB.prepare("SELECT category_id FROM post_categories WHERE post_id=? LIMIT 1").bind(id).first();
@@ -379,7 +387,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const id=path.slice("/api/admin/posts/".length);await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();await auditAdmin(env,user,"post.delete","post",id);return json({ok:true});
    }
    if(path.startsWith("/api/admin/posts/")&&method==="PATCH"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"posts.manage"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const id=path.slice("/api/admin/posts/".length),d=await readBody(request);
     if(!["draft","published","hidden"].includes(d?.status))return json({error:"وضعیت نوشته معتبر نیست."},400);
     await env.DB.prepare("UPDATE posts SET status=?,published_at=CASE WHEN ?='published' THEN COALESCE(published_at,?) ELSE published_at END,updated_at=? WHERE id=?").bind(d.status,d.status,new Date().toISOString(),new Date().toISOString(),id).run();
@@ -387,16 +395,16 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     return json({ok:true});
    }
    if(path==="/api/admin/comments"&&method==="GET"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"comments.moderate"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const r=await env.DB.prepare("SELECT c.id,c.body,c.status,c.created_at,u.username,u.display_name,p.title AS post_title FROM comments c JOIN users u ON u.id=c.user_id JOIN posts p ON p.id=c.post_id ORDER BY c.created_at DESC LIMIT 200").all();
     return json({comments:r.results||[]});
    }
    if(path.startsWith("/api/admin/comments/")&&method==="DELETE"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"comments.moderate"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const id=path.slice("/api/admin/comments/".length);await env.DB.prepare("DELETE FROM comments WHERE id=?").bind(id).run();await auditAdmin(env,user,"comment.delete","comment",id);return json({ok:true});
    }
    if(path.startsWith("/api/admin/comments/")&&method==="PATCH"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"comments.moderate"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const id=path.slice("/api/admin/comments/".length),d=await readBody(request);
     if(!["pending","approved","hidden"].includes(d?.status))return json({error:"وضعیت دیدگاه معتبر نیست."},400);
     await env.DB.prepare("UPDATE comments SET status=? WHERE id=?").bind(d.status,id).run();
@@ -468,12 +476,12 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     return json({ok:true});
    }
    if(path==="/api/admin/reports"&&method==="GET"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"reports.moderate"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const r=await env.DB.prepare("SELECT r.id,r.reason,r.details,r.status,r.created_at,p.title AS post_title,c.body AS comment_body,u.username FROM moderation_reports r LEFT JOIN posts p ON p.id=r.post_id LEFT JOIN comments c ON c.id=r.comment_id LEFT JOIN users u ON u.id=r.reporter_id ORDER BY r.created_at DESC LIMIT 200").all();
     return json({reports:r.results||[]});
    }
    if(path.startsWith("/api/admin/reports/")&&method==="PATCH"){
-    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    if(!hasStaffPermission(user,"reports.moderate"))return json({error:"دسترسی لازم برای این بخش را نداری."},403);
     const d=await readBody(request);
     if(!["open","reviewing","resolved","rejected"].includes(d?.status))return json({error:"وضعیت گزارش معتبر نیست."},400);
     await env.DB.prepare("UPDATE moderation_reports SET status=? WHERE id=?").bind(d.status,path.slice(19)).run();

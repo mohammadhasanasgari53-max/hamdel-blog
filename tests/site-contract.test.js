@@ -392,3 +392,19 @@ test("SEO exposes robots, a dynamic published-post sitemap, and crawlable canoni
   assert.ok(worker.includes("seoPostMatch"));
   assert.ok(js.includes("pathPost=location.pathname.match"));
 });
+
+
+test("version 2 staff roles are additive and permission-checked on the server", () => {
+  const migration = read("../migrations/0008_staff_roles.sql");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS staff_roles/);
+  assert.match(migration, /role_key IN \('editor','moderator'\)/);
+  assert.match(migration, /FOREIGN KEY\(user_id\) REFERENCES users\(id\) ON DELETE CASCADE/);
+  assert.match(worker, /hasStaffPermission/);
+  assert.match(worker, /posts\.manage/);
+  assert.match(worker, /comments\.moderate/);
+  assert.match(worker, /reports\.moderate/);
+  assert.match(worker, /user\.staff_role\.update/);
+  assert.match(js, /currentUser\.staff_role/);
+  assert.match(js, /Staff role/);
+  assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|TRUNCATE/i);
+});
