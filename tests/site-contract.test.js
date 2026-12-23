@@ -306,3 +306,16 @@ test("legal pages disclose the verified site operator, privacy contact, and actu
   assert.ok(terms.includes("parent or guardian"));
   assert.ok(terms.includes("Comments may require administrator approval"));
 });
+
+
+test("registration password visibility and screen-reader-friendly validation are available", () => {
+  assert.match(html, /id="register-form" class="form-card" novalidate hidden/);
+  assert.match(html, /id="reg-password-toggle"[^>]*aria-controls="reg-password"[^>]*aria-pressed="false"/);
+  assert.match(html, /id="auth-status" class="status" role="alert" aria-live="assertive"/);
+  assert.match(js, /function syncRegistrationPasswordToggle\(\)/);
+  assert.match(js, /input\.type=input\.type==="password"\?"text":"password"/);
+  assert.match(js, /if\(!form\.checkValidity\(\)\)/);
+  assert.match(js, /active\.blur\(\)/);
+  assert.match(js, /registrationValidation:/);
+  assert.match(css, /\.password-field/);
+});
