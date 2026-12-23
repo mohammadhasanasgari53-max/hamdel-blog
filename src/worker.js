@@ -44,7 +44,7 @@ export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  let stage="request";
  try{
-  if(path==="/api/health"&&method==="GET")return json({ok:true,service:"Hamdel Blog API",version:"1.1.0"});
+  if(path==="/api/health"&&method==="GET")return json({ok:true,service:"Hamdel Blog API",version:"1.2.0"});
   if(path.startsWith("/api/")){
    if(!env.DB)return json({error:"Database is not configured"},503);
    if(["POST","PUT","PATCH","DELETE"].includes(method)&&!requireOrigin(request,url))return json({error:"Invalid request origin"},403);
