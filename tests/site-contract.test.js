@@ -442,3 +442,22 @@ test("Persian and Arabic search normalization is consistent between query and st
   assert.match(worker, /SEARCH_CHAR_REPLACEMENTS\.reduce/);
   assert.match(worker, /replace\(\/ئ\/g,"ی"\)/);
 });
+
+
+test("admin backup export is protected, bounded and excludes authentication secrets", () => {
+  const start = worker.indexOf('if(path==="/api/admin/backup"&&method==="GET")');
+  assert.ok(start >= 0);
+  const end = worker.indexOf('if(path==="/api/admin/overview"', start);
+  const route = worker.slice(start, end);
+  assert.match(route, /if\(!adminUser\(user\)\)/);
+  assert.match(route, /password_hash/);
+  assert.match(route, /sessions/);
+  assert.match(route, /email_tokens/);
+  assert.match(route, /LIMIT 5001/);
+  assert.match(route, /8\*1024\*1024/);
+  assert.match(route, /content-disposition/);
+  assert.match(route, /backup\.export/);
+  assert.match(html, /href="\/api\/admin\/backup"/);
+  assert.match(html, /backupLimit/);
+  assert.match(js, /backupDownload/);
+});
