@@ -292,3 +292,10 @@ test("legal pages disclose operator-contact placeholders and actual data practic
   assert.ok(terms.includes("parent or guardian"));
   assert.ok(terms.includes("Comments may require administrator approval"));
 });
+
+
+test("privacy policy accurately states that editor drafts stay in browser storage", () => {
+  assert.match(privacy, /پیش‌نویس ویرایشگر فقط در حافظه محلی همان مرورگر و دستگاه ذخیره می‌شود/);
+  assert.match(privacy, /Editor drafts are stored only in that browser's local storage/);
+  assert.doesNotMatch(privacy, /account-linked drafts/);
+});
