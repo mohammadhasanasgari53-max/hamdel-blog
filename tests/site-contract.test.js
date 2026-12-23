@@ -237,7 +237,7 @@ test("email links remain usable when the browser changes the hash without reload
 
 
 test("editor drafts are isolated by signed-in account", () => {
-  assert.match(js, /function editorDraftKey\(\)=>currentUser\?\.id\?"hb-editor-draft-v2:"\+currentUser\.id/);
+  assert.match(js, /const editorDraftKey=\(\)=>currentUser\?\.id\?"hb-editor-draft-v2:"\+currentUser\.id/);
   assert.match(js, /function restoreEditorDraft\(\)\{const key=editorDraftKey\(\);if\(!key\|\|editingId\)return/);
   assert.doesNotMatch(js, /const draftKey="hb-editor-draft-v1"/);
   assert.match(js, /restoreEditorDraft\(\);say\("auth-status",t\("loginSuccess"\)\)/);
