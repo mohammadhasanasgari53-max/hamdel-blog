@@ -44,7 +44,7 @@
         <ul>
           <li>اطلاعات حساب: نام کاربری، نام نمایشی، نشانی ایمیل و در صورت انتخاب، معرفی کوتاه پروفایل.</li>
           <li>اطلاعات ورود: نسخه هش‌شده گذرواژه و اطلاعات نشست؛ گذرواژه خام برای ذخیره در پایگاه داده نگهداری نمی‌شود.</li>
-          <li>محتوای کاربر: نوشته‌ها، پیش‌نویس‌های ذخیره‌شده در حساب، دیدگاه‌ها، پسندها، ذخیره‌ها، گزارش‌ها و اعلان‌ها.</li>
+          <li>محتوای کاربر: نوشته‌ها، دیدگاه‌ها، پسندها، ذخیره‌ها، گزارش‌ها و اعلان‌ها. پیش‌نویس ویرایشگر فقط در حافظه محلی همان مرورگر و دستگاه ذخیره می‌شود و در پایگاه داده سرور قرار نمی‌گیرد.</li>
           <li>اطلاعات فنی لازم برای امنیت و عملکرد: شناسه‌های هش‌شده و شمارنده‌های محدودسازی درخواست، زمان انقضای نشست‌ها و شمار بازدیدهای ثبت‌شده برای نوشته‌ها.</li>
         </ul>
 
@@ -91,7 +91,7 @@
         <ul>
           <li>Account details: username, display name, email address, and an optional profile bio.</li>
           <li>Authentication data: a password hash and session records. The application does not store raw passwords in the database.</li>
-          <li>User content: posts, account-linked drafts, comments, likes, bookmarks, reports, and notifications.</li>
+          <li>User content: posts, comments, likes, bookmarks, reports, and notifications. Editor drafts are stored only in that browser's local storage on the device; they are not stored in the server database.</li>
           <li>Technical data needed for security and operation: hashed identifiers and counters used for rate limiting, session expiry data, and recorded post-view counts.</li>
         </ul>
 
