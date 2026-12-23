@@ -101,7 +101,8 @@ test("accessible editor provides safe rich text, preview and local recovery", ()
   assert.match(html, /id="post-preview"/);
   assert.match(js, /function richBlocks/);
   assert.match(js, /restoreEditorDraft/);
-  assert.match(js, /localStorage\.setItem\(key/);\n  assert.match(js, /const editorDraftKey=\(\)=>currentUser\?\.id/);
+  assert.match(js, /localStorage\.setItem\(key/);
+  assert.ok(js.includes("const editorDraftKey=()=>currentUser?.id"));
 });
 
 test("notifications and threaded replies are wired", () => {
