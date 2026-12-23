@@ -265,8 +265,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.ok(html.includes("styles.css?v=20261223-15"));
-  assert.ok(html.includes("app.js?v=20261223-15"));
+  assert.ok(html.includes("styles.css?v=20261223-17"));
+  assert.ok(html.includes("app.js?v=20261223-17"));
 });
 
 
@@ -282,8 +282,8 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 });
 
 test("frontend cache version reflects final API validation changes", () => {
-  assert.ok(html.includes("styles.css?v=20261223-15"));
-  assert.ok(html.includes("app.js?v=20261223-15"));
+  assert.ok(html.includes("styles.css?v=20261223-17"));
+  assert.ok(html.includes("app.js?v=20261223-17"));
 });
 
 
@@ -345,4 +345,26 @@ test("admin user management supports profile edits, safe reset emails and guarde
   assert.match(js, /Send password reset link/);
   assert.match(js, /ویرایش اطلاعات کاربر/);
   assert.match(js, /DELETE/);
+});
+
+
+test("version 2 migration adds post revisions and administrator audit history without destructive statements", () => {
+  const migration = read("../migrations/0007_v2_history_audit.sql");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS post_revisions/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS admin_audit_logs/);
+  assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|TRUNCATE/i);
+});
+
+test("post revision history is permission-checked and supports restoration", () => {
+  assert.ok(worker.includes('path.endsWith("/revisions")&&method==="GET"'));
+  assert.ok(worker.includes('path.endsWith("/restore")&&method==="POST"'));
+  assert.ok(worker.includes("INSERT INTO post_revisions"));
+  assert.ok(js.includes("loadPostRevisions"));
+});
+
+test("administrator audit trail is protected and available in the control center", () => {
+  assert.ok(worker.includes('path==="/api/admin/audit"&&method==="GET"'));
+  assert.ok(worker.includes("async function auditAdmin"));
+  assert.ok(html.includes('id="admin-audit"'));
+  assert.ok(js.includes('api("/api/admin/audit")'));
 });
