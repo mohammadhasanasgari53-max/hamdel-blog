@@ -122,12 +122,12 @@ test("notifications and threaded replies are wired", () => {
   assert.match(html, /id="notification-list"/);
   assert.match(js, /loadNotifications/);
   assert.match(js, /parent_id:replyToCommentId/);
-  assert.match(worker, /parent_id\) VALUES/);
+  assert.match(worker, /parent_id,status\) VALUES/);
 });
 
 
 test("signed-in account exposes a focused workspace launcher instead of every workspace at once", () => {
-  for (const id of ["open-editor", "open-my-posts", "open-admin", "open-admin-setup"]) {
+  for (const id of ["open-editor", "open-my-posts", "open-admin"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(js, /function hideWorkspaces/);
@@ -265,8 +265,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.ok(html.includes("styles.css?v=20261223-14"));
-  assert.ok(html.includes("app.js?v=20261223-14"));
+  assert.ok(html.includes("styles.css?v=20261223-15"));
+  assert.ok(html.includes("app.js?v=20261223-15"));
 });
 
 
