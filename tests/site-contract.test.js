@@ -122,12 +122,12 @@ test("notifications and threaded replies are wired", () => {
   assert.match(html, /id="notification-list"/);
   assert.match(js, /loadNotifications/);
   assert.match(js, /parent_id:replyToCommentId/);
-  assert.match(worker, /parent_id\) VALUES/);
+  assert.match(worker, /parent_id,status\) VALUES/);
 });
 
 
 test("signed-in account exposes a focused workspace launcher instead of every workspace at once", () => {
-  for (const id of ["open-editor", "open-my-posts", "open-admin", "open-admin-setup"]) {
+  for (const id of ["open-editor", "open-my-posts", "open-admin"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(js, /function hideWorkspaces/);
@@ -235,7 +235,7 @@ test("email verification and password reset tokens are consumed atomically", () 
 test("sensitive one-time actions are rate limited", () => {
   assert.match(worker, /rateAllowed\(env,"reset-complete:/);
   assert.match(worker, /rateAllowed\(env,"verify-complete:/);
-  assert.match(worker, /rateAllowed\(env,"admin-bootstrap:/);
+  assert.doesNotMatch(worker, /\/api\/admin\/bootstrap/);
 });
 
 
@@ -265,8 +265,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.ok(html.includes("styles.css?v=20261223-14"));
-  assert.ok(html.includes("app.js?v=20261223-14"));
+  assert.ok(html.includes("styles.css?v=20261223-15"));
+  assert.ok(html.includes("app.js?v=20261223-15"));
 });
 
 
@@ -282,8 +282,8 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 });
 
 test("frontend cache version reflects final API validation changes", () => {
-  assert.ok(html.includes("styles.css?v=20261223-14"));
-  assert.ok(html.includes("app.js?v=20261223-14"));
+  assert.ok(html.includes("styles.css?v=20261223-15"));
+  assert.ok(html.includes("app.js?v=20261223-15"));
 });
 
 
@@ -319,4 +319,16 @@ test("registration password visibility and screen-reader-friendly validation are
   assert.match(js, /active\.blur\(\)/);
   assert.match(js, /registrationValidation:/);
   assert.match(css, /\.password-field/);
+});
+
+test("first-admin bootstrap is removed after initial administrator setup", () => {
+  assert.doesNotMatch(html, /admin-bootstrap-form|open-admin-setup|id="admin-setup"/);
+  assert.doesNotMatch(js, /api\/admin\/bootstrap|admin-bootstrap-form|admin-setup/);
+  assert.doesNotMatch(worker, /api\/admin\/bootstrap|ADMIN_BOOTSTRAP_SECRET/);
+});
+test("administrator control center supports site settings, editing, and moderation", () => {
+  for (const id of ["admin-settings-form","admin-users","admin-posts","admin-comments","admin-reports","admin-categories","admin-search"]) assert.ok(html.includes('id="'+id+'"'));
+  for (const route of ["/api/admin/settings","/api/admin/posts/","/api/admin/comments/","/api/admin/categories/"]) assert.ok(worker.includes(route));
+  assert.match(worker,/comments_require_approval/);
+  assert.match(worker,/public_registration_enabled/);
 });
