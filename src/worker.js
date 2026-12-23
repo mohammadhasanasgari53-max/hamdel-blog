@@ -295,7 +295,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const writes=[];
     if(Object.hasOwn(d,"display_name")||Object.hasOwn(d,"username")||Object.hasOwn(d,"email")){
      const display=clean(d.display_name,60),username=clean(d.username,30).toLowerCase(),email=clean(d.email,190).toLowerCase();
-     if(!display||!/^[a-z0-9_]{3,30}$/.test(username)||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:"نام نمایشی، نام کاربری معتبر و ایمیل معتبر لازم است."},400);
+     if(!display||!/^[a-z0-9_]{3,30}$/.test(username)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"نام نمایشی، نام کاربری معتبر و ایمیل معتبر لازم است."},400);
      const duplicate=await env.DB.prepare("SELECT id FROM users WHERE (username=? OR email=?) AND id<>?").bind(username,email,id).first();
      if(duplicate)return json({error:"نام کاربری یا ایمیل واردشده قبلاً استفاده شده است."},409);
      const emailChanged=email!==target.email;
