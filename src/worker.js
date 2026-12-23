@@ -241,13 +241,13 @@ export default {async fetch(request,env){
    if(path==="/api/posts"&&method==="GET"){
     const q=clean(url.searchParams.get("q"),100),limit=Math.min(Math.max(Number(url.searchParams.get("limit"))||20,1),50);
     const result=q
-      ?await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?) ORDER BY p.published_at DESC LIMIT ?").bind("%"+q+"%","%"+q+"%","%"+q+"%",limit).all()
+      ?await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,p.cover_url,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?) ORDER BY p.published_at DESC LIMIT ?").bind("%"+q+"%","%"+q+"%","%"+q+"%",limit).all()
       :await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' ORDER BY p.published_at DESC LIMIT ?").bind(limit).all();
     return json({posts:result.results||[]});
    }
    if(path.startsWith("/api/posts/")&&method==="GET"){
     const slug=decodeURIComponent(path.slice(11));
-    const post=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.published_at,p.author_id,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
+    const post=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.published_at,p.cover_url,p.author_id,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const comments=await env.DB.prepare("SELECT c.id,c.body,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
     const likes=await env.DB.prepare("SELECT COUNT(*) AS count FROM likes WHERE post_id=?").bind(post.id).first();
