@@ -1,74 +1,58 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="فناوری بلاگ؛ فضایی دسترس‌پذیر برای خواندن و نوشتن">
-<meta name="theme-color" content="#2449a6">
-<title>فناوری بلاگ | Technology Blog</title>
-<link rel="stylesheet" href="/styles.css?v=20261223-6"><script src="/app.js?v=20261223-6" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="فناوری بلاگ؛ فضایی دسترس‌پذیر برای انتشار و خواندن مطالب فناوری. به‌زودی آماده می‌شود.">
+<meta name="theme-color" content="#172554">
+<title>فناوری بلاگ | به‌زودی</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1224;--surface:#121e38;--text:#f4f7ff;--muted:#c5d0e6;--accent:#8db7ff;--line:#344563}
+*{box-sizing:border-box}
+html{min-height:100%;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#203765 0%,var(--bg) 62%);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:2;display:flex;flex-direction:column}
+a{color:var(--accent)}
+a:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.skip{position:absolute;top:-100px;right:1rem;background:#fff;color:#111;padding:.5rem 1rem;z-index:5}
+.skip:focus{top:1rem}
+header{width:min(100% - 2rem,900px);margin:0 auto;padding:1.25rem 0}
+.brand{font-size:1.25rem;font-weight:700;color:var(--text);text-decoration:none}
+main{width:min(100% - 2rem,760px);margin:auto;flex:1;display:grid;align-content:center;padding:2rem 0 4rem}
+.hero{background:rgba(18,30,56,.88);border:1px solid var(--line);border-radius:1.5rem;padding:clamp(1.5rem,5vw,3rem);text-align:center;box-shadow:0 1.5rem 5rem #0005}
+.eyebrow{direction:ltr;letter-spacing:.18em;color:var(--accent);font-size:.85rem;font-weight:700}
+h1{font-size:clamp(2rem,7vw,3.5rem);line-height:1.5;margin:.4rem 0 1rem}
+.lead{font-size:1.15rem;color:var(--muted);max-width:38rem;margin:0 auto 1.5rem}
+.status{display:inline-block;border:1px solid #5875a5;background:#1a3157;border-radius:999px;padding:.25rem 1rem;color:#fff;font-weight:700;margin:0 0 1.5rem}
+h2{font-size:1.35rem;margin:2rem 0 .75rem}
+ul{padding-right:1.4rem;text-align:right;margin:0;color:var(--muted)}
+li{padding:.2rem 0}
+.note{margin:1.5rem 0 0;color:var(--muted)}
+footer{text-align:center;padding:1.25rem;color:#aebbd2;border-top:1px solid #263550;font-size:.9rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">رفتن به محتوای اصلی</a>
-<header class="site-header">
-<a class="brand" href="/" aria-label="صفحه اصلی فناوری بلاگ">فناوری بلاگ</a>
-<nav aria-label="ناوبری اصلی"><a href="#posts" data-i18n="navPosts">نوشته‌ها</a><a href="#about" data-i18n="navAbout">درباره</a></nav>
-<div class="toolbar"><button id="language" type="button">English</button><button id="theme" type="button">حالت تیره</button><button id="account-open" type="button">ورود / عضویت</button></div>
-</header>
+<header><a class="brand" href="/" aria-label="فناوری بلاگ">فناوری بلاگ</a></header>
 <main id="main">
-<section class="hero">
-<p class="eyebrow">TECHNOLOGY BLOG</p><h1 data-i18n="welcome">جایی برای خواندن و نوشتن</h1>
-<p data-i18n="intro">دانسته‌ها، تجربه‌ها و داستان‌هایت را با دیگران به اشتراک بگذار.</p>
-<a class="primary" href="#posts" data-i18n="browse">مشاهده نوشته‌ها</a>
+<section class="hero" aria-labelledby="page-title">
+<p class="eyebrow">TECHNOLOGY BLOG</p>
+<p class="status" role="status">به‌زودی افتتاح می‌شود</p>
+<h1 id="page-title">فناوری بلاگ؛ جایی برای یادگیری و به‌اشتراک‌گذاری</h1>
+<p class="lead">قرار است در فناوری بلاگ، مطالب کاربردی و خواندنی درباره فناوری، نرم‌افزارها، ابزارهای دیجیتال و تجربه‌های دنیای تکنولوژی منتشر شود؛ فضایی برای یادگرفتن، نوشتن و به‌اشتراک‌گذاشتن دانسته‌ها.</p>
+<h2>در این وب‌سایت چه اتفاقی خواهد افتاد؟</h2>
+<ul>
+<li>انتشار مقاله‌ها و آموزش‌های کاربردی فناوری</li>
+<li>معرفی نرم‌افزارها، برنامه‌ها و ابزارهای دیجیتال</li>
+<li>اشتراک تجربه‌ها، نکته‌ها و مطالب آموزشی توسط نویسندگان</li>
+<li>امکان ساخت حساب کاربری و مدیریت نوشته‌ها</li>
+<li>بخش دیدگاه‌ها برای گفت‌وگو و تبادل نظر</li>
+<li>توجه به دسترس‌پذیری و استفاده آسان با صفحه‌خوان‌ها</li>
+<li>پشتیبانی از مطالب فارسی و انگلیسی</li>
+</ul>
+<p class="note">ما در حال آماده‌سازی این مجموعه هستیم. فناوری بلاگ به‌زودی آماده خواهد شد. از همراهی و شکیبایی شما سپاسگزاریم.</p>
 </section>
-<section id="account" class="panel hidden" aria-labelledby="account-title">
-<div class="section-head"><h2 id="account-title" data-i18n="account">حساب کاربری</h2><button id="account-close" type="button" data-i18n="close">بستن</button></div>
-<div id="auth-forms" class="two-col">
-<form id="login-form" class="form-card"><h3 data-i18n="login">ورود</h3>
-<label for="login-identity" data-i18n="identity">نام کاربری یا ایمیل</label><input id="login-identity" name="identity" autocomplete="username" required>
-<label for="login-password" data-i18n="password">گذرواژه</label><input id="login-password" name="password" type="password" autocomplete="current-password" required>
-<button class="primary" type="submit" data-i18n="login">ورود</button>
-</form>
-<form id="register-form" class="form-card"><h3 data-i18n="register">ساخت حساب</h3>
-<label for="reg-display" data-i18n="display">نام نمایشی</label><input id="reg-display" name="display_name" autocomplete="name" required maxlength="60">
-<label for="reg-username" data-i18n="username">نام کاربری (انگلیسی)</label><input id="reg-username" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+" required>
-<label for="reg-email" data-i18n="email">ایمیل</label><input id="reg-email" name="email" type="email" autocomplete="email" required>
-<label for="reg-password" data-i18n="password12">گذرواژه (حداقل ۱۲ نویسه)</label><input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-<button class="primary" type="submit" data-i18n="register">ساخت حساب</button>
-</form></div>
-<div id="profile-panel" class="form-card hidden"><h3 data-i18n="profile">پروفایل من</h3><form id="profile-form">
-<label for="profile-display" data-i18n="display">نام نمایشی</label><input id="profile-display" required maxlength="60">
-<label for="profile-bio" data-i18n="bio">درباره من</label><textarea id="profile-bio" rows="3" maxlength="500"></textarea><button type="submit" class="primary" data-i18n="save">ذخیره</button>
-</form><button id="logout" type="button" data-i18n="logout">خروج از حساب</button>
-<form id="password-form" class="subform"><h3 data-i18n="changePassword">تغییر گذرواژه</h3><label for="current-password" data-i18n="currentPassword">گذرواژه فعلی</label><input id="current-password" type="password" autocomplete="current-password" required><label for="new-password" data-i18n="newPassword">گذرواژه جدید (حداقل ۱۲ نویسه)</label><input id="new-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><button type="submit" data-i18n="savePassword">ثبت گذرواژه جدید</button></form>
-<button id="logout-all" type="button" data-i18n="logoutAll">خروج از همه دستگاه‌ها</button>
-<form id="delete-account-form" class="subform danger"><h3 data-i18n="deleteAccount">حذف حساب کاربری</h3><p data-i18n="deleteAccountWarning">با حذف حساب، نوشته‌ها و دیدگاه‌های وابسته به آن نیز حذف می‌شوند.</p><label for="delete-password" data-i18n="currentPassword">گذرواژه فعلی</label><input id="delete-password" type="password" autocomplete="current-password" required><button type="submit" class="danger-button" data-i18n="deleteAccount">حذف حساب کاربری</button></form>
-<p id="account-security-status" class="status" role="status" aria-live="polite"></p></div>
-<p id="auth-status" class="status" role="status" aria-live="polite"></p>
-</section>
-<section id="editor" class="panel hidden" aria-labelledby="editor-title"><h2 id="editor-title" data-i18n="write">نوشتن نوشته تازه</h2>
-<form id="post-form" class="form-card">
-<label for="post-title" data-i18n="postTitle">عنوان نوشته</label><input id="post-title" maxlength="160" required>
-<label for="post-excerpt" data-i18n="excerpt">خلاصه</label><input id="post-excerpt" maxlength="300">
-<label for="post-language" data-i18n="postLanguage">زبان نوشته</label><select id="post-language"><option value="fa">فارسی</option><option value="en">English</option></select>
-<label for="post-category" data-i18n="category">دسته‌بندی</label><select id="post-category"><option value="">بدون دسته‌بندی</option></select>
-<label for="post-tags" data-i18n="tags">برچسب‌ها (با ویرگول جدا کن)</label><input id="post-tags" maxlength="300">
-<label for="post-cover" data-i18n="cover">نشانی تصویر شاخص (اختیاری)</label><input id="post-cover" type="url" maxlength="500">
-<label for="post-body" data-i18n="body">متن نوشته</label><textarea id="post-body" rows="12" minlength="20" maxlength="30000" required></textarea>
-<div class="toolbar"><button type="submit" class="primary" data-status="draft" data-i18n="saveDraft">ذخیره پیش‌نویس</button><button type="submit" class="primary" data-status="published" data-i18n="publish">انتشار نوشته</button></div>
-</form><p id="editor-status" class="status" role="status" aria-live="polite"></p></section>
-<section id="my-posts" class="panel hidden"><h2 data-i18n="myPosts">نوشته‌های من</h2><div id="my-post-list"></div></section>
-<section id="admin-setup" class="panel hidden" aria-labelledby="admin-setup-title"><h2 id="admin-setup-title" data-i18n="adminSetup">راه‌اندازی نخستین مدیر</h2><p>این بخش فقط برای اولین مدیر سایت است. کلید را در تنظیمات امن Cloudflare ثبت کن؛ آن را در مخزن قرار نده.</p><form id="admin-bootstrap-form"><label for="admin-bootstrap-key" data-i18n="adminKey">کلید راه‌اندازی مدیر</label><input id="admin-bootstrap-key" type="password" autocomplete="off" required><button type="submit">فعال‌سازی پنل مدیریت</button></form></section>
-<section id="admin-panel" class="panel hidden" aria-labelledby="admin-title"><h2 id="admin-title" data-i18n="adminPanel">پنل مدیریت</h2><p id="admin-status" class="status" role="status" aria-live="polite"></p><h3 data-i18n="stats">آمار سایت</h3><div id="admin-stats" class="stats-grid"></div>
-<h3 data-i18n="users">کاربران</h3><div id="admin-users"></div><h3 data-i18n="managePosts">مدیریت نوشته‌ها</h3><div id="admin-posts"></div><h3 data-i18n="manageComments">مدیریت دیدگاه‌ها</h3><div id="admin-comments"></div>
-<h3 data-i18n="categories">دسته‌بندی‌ها</h3><div id="admin-categories"></div><form id="category-form"><label for="category-fa" data-i18n="categoryFa">نام فارسی دسته</label><input id="category-fa" required maxlength="60"><label for="category-en" data-i18n="categoryEn">نام انگلیسی دسته</label><input id="category-en" required maxlength="60"><button type="submit" data-i18n="addCategory">افزودن دسته</button></form></section>
-<section id="posts" aria-labelledby="posts-title"><div class="section-head"><h2 id="posts-title" data-i18n="posts">نوشته‌های همدل</h2><button id="refresh" type="button" data-i18n="refresh">به‌روزرسانی</button></div>
-<form id="search-form" class="search"><label class="sr-only" for="search-query" data-i18n="searchLabel">جست‌وجوی نوشته‌ها</label><input id="search-query" type="search" placeholder="جست‌وجو در نوشته‌ها"><button type="submit" data-i18n="search">جست‌وجو</button></form>
-<p id="status" class="status" role="status" aria-live="polite">در حال دریافت نوشته‌ها...</p><div id="list" class="post-grid"></div>
-</section>
-<section id="post-view" class="panel hidden" aria-labelledby="post-view-title"><button id="back-posts" type="button" data-i18n="back">بازگشت به نوشته‌ها</button><article id="post-content"></article><div class="toolbar"><button id="like-post" type="button" data-i18n="like">پسندیدن</button><span id="like-count"></span></div>
-<section aria-labelledby="comments-title"><h3 id="comments-title" data-i18n="comments">دیدگاه‌ها</h3><div id="comments-list"></div><form id="comment-form"><label for="comment-body" data-i18n="writeComment">دیدگاه خود را بنویسید</label><textarea id="comment-body" rows="4" maxlength="2000" required></textarea><button type="submit" class="primary" data-i18n="sendComment">ارسال دیدگاه</button></form><p id="comment-status" class="status" role="status" aria-live="polite"></p></section></section>
-<section id="about"><h2 data-i18n="about">درباره فناوری بلاگ</h2><p data-i18n="aboutCopy">فضایی برای انتشار نوشته‌های فارسی و انگلیسی با توجه به دسترس‌پذیری.</p>
-<p data-i18n="accessibility">طراحی با HTML معنایی، پشتیبانی از صفحه‌کلید و صفحه‌خوان و امکان تغییر پوسته.</p></section>
 </main>
-<footer>فناوری بلاگ — نسخه ۱.۳</footer>
-</body></html>
+<footer>فناوری بلاگ | Technology Blog</footer>
+</body>
+</html>
