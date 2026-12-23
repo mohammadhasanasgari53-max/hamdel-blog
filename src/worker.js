@@ -217,6 +217,64 @@ export default {async fetch(request,env){
     await env.DB.prepare("UPDATE comments SET status=? WHERE id=?").bind(d.status,id).run();
     return json({ok:true});
    }
+
+   if(path==="/api/bookmarks"&&method==="GET"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.cover_url,p.published_at,u.username,u.display_name FROM bookmarks b JOIN posts p ON p.id=b.post_id JOIN users u ON u.id=p.author_id WHERE b.user_id=? AND p.status='published' ORDER BY b.created_at DESC LIMIT 200").bind(user.id).all();
+    return json({posts:r.results||[]});
+   }
+   if(path.startsWith("/api/posts/")&&path.endsWith("/bookmark")&&method==="POST"){
+    if(!user)return json({error:"برای ذخیره نوشته وارد حساب شو."},401);
+    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    if(!post)return json({error:"نوشته پیدا نشد."},404);
+    const old=await env.DB.prepare("SELECT 1 AS yes FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).first();
+    if(old)await env.DB.prepare("DELETE FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).run();
+    else await env.DB.prepare("INSERT INTO bookmarks(user_id,post_id) VALUES(?,?)").bind(user.id,post.id).run();
+    return json({saved:!old});
+   }
+   if(path.startsWith("/api/posts/")&&path.endsWith("/report")&&method==="POST"){
+    const slug=decodeURIComponent(path.slice(11,-7)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    if(!post)return json({error:"نوشته پیدا نشد."},404);
+    const d=await readBody(request),reason=clean(d?.reason,80),details=clean(d?.details,1000);
+    if(reason.length<3)return json({error:"دلیل گزارش را مشخص کن."},400);
+    await env.DB.prepare("INSERT INTO moderation_reports(id,reporter_id,post_id,reason,details) VALUES(?,?,?,?,?)").bind(uid(),user?.id||null,post.id,reason,details).run();
+    return json({ok:true,message:"گزارش برای بررسی ثبت شد."},201);
+   }
+   if(path==="/api/notifications"&&method==="GET"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    const r=await env.DB.prepare("SELECT id,type,title,body,target_url,is_read,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
+    return json({notifications:r.results||[]});
+   }
+   if(path==="/api/notifications/read-all"&&method==="POST"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    await env.DB.prepare("UPDATE notifications SET is_read=1 WHERE user_id=?").bind(user.id).run();
+    return json({ok:true});
+   }
+   if(path.startsWith("/api/notifications/")&&method==="PATCH"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    await env.DB.prepare("UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?").bind(path.slice(18),user.id).run();
+    return json({ok:true});
+   }
+   if(path==="/api/admin/reports"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT r.id,r.reason,r.details,r.status,r.created_at,p.title AS post_title,c.body AS comment_body,u.username FROM moderation_reports r LEFT JOIN posts p ON p.id=r.post_id LEFT JOIN comments c ON c.id=r.comment_id LEFT JOIN users u ON u.id=r.reporter_id ORDER BY r.created_at DESC LIMIT 200").all();
+    return json({reports:r.results||[]});
+   }
+   if(path.startsWith("/api/admin/reports/")&&method==="PATCH"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const d=await readBody(request);
+    if(!["open","reviewing","resolved","rejected"].includes(d?.status))return json({error:"وضعیت گزارش معتبر نیست."},400);
+    await env.DB.prepare("UPDATE moderation_reports SET status=? WHERE id=?").bind(d.status,path.slice(19)).run();
+    return json({ok:true});
+   }
+   if(path.startsWith("/api/authors/")&&method==="GET"){
+    const username=clean(path.slice(13),30).toLowerCase();
+    const author=await env.DB.prepare("SELECT username,display_name,bio,created_at FROM users WHERE username=?").bind(username).first();
+    if(!author)return json({error:"نویسنده پیدا نشد."},404);
+    const posts=await env.DB.prepare("SELECT id,title,slug,excerpt,cover_url,published_at FROM posts WHERE author_id=(SELECT id FROM users WHERE username=?) AND status='published' ORDER BY published_at DESC LIMIT 100").bind(username).all();
+    return json({author,posts:posts.results||[]});
+   }
+
    if(path==="/api/categories"&&method==="GET"){
     const r=await env.DB.prepare("SELECT id,name_fa,name_en,slug FROM categories ORDER BY name_fa").all();
     return json({categories:r.results||[]});
@@ -256,6 +314,14 @@ export default {async fetch(request,env){
     const rows=result.results||[];
     return json({posts:rows.slice(0,limit),has_more:rows.length>limit});
    }
+
+   if(path.startsWith("/api/posts/")&&path.endsWith("/bookmark-state")&&method==="GET"){
+    if(!user)return json({saved:false});
+    const slug=decodeURIComponent(path.slice(11,-15));
+    const row=await env.DB.prepare("SELECT 1 AS yes FROM bookmarks b JOIN posts p ON p.id=b.post_id WHERE b.user_id=? AND p.slug=?").bind(user.id,slug).first();
+    return json({saved:!!row});
+   }
+
    if(path.startsWith("/api/posts/")&&method==="GET"){
     const slug=decodeURIComponent(path.slice(11));
     const post=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.published_at,p.cover_url,p.author_id,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
@@ -313,6 +379,13 @@ export default {async fetch(request,env){
  FROM posts p WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 100`).bind(user.id).all();
     return json({posts:r.results||[]});
    }
+
+   if(path==="/api/admin/reports"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT r.id,r.reason,r.details,r.status,r.created_at,p.title AS post_title,c.body AS comment_body,u.username FROM moderation_reports r LEFT JOIN posts p ON p.id=r.post_id LEFT JOIN comments c ON c.id=r.comment_id LEFT JOIN users u ON u.id=r.reporter_id ORDER BY r.created_at DESC LIMIT 200").all();
+    return json({reports:r.results||[]});
+   }
+
    return json({error:"Not found"},404);
   }
   if(!env.ASSETS)return new Response("Assets unavailable",{status:503,headers:securityHeaders});
