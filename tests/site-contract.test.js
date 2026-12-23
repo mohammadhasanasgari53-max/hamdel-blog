@@ -265,8 +265,8 @@ test("account changes clear editor fields and account deletion clears its local 
 });
 
 test("frontend assets use the updated cache version", () => {
-  assert.ok(html.includes("styles.css?v=20261223-17"));
-  assert.ok(html.includes("app.js?v=20261223-17"));
+  assert.ok(html.includes("styles.css?v=20261223-18"));
+  assert.ok(html.includes("app.js?v=20261223-18"));
 });
 
 
@@ -282,8 +282,8 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 });
 
 test("frontend cache version reflects final API validation changes", () => {
-  assert.ok(html.includes("styles.css?v=20261223-17"));
-  assert.ok(html.includes("app.js?v=20261223-17"));
+  assert.ok(html.includes("styles.css?v=20261223-18"));
+  assert.ok(html.includes("app.js?v=20261223-18"));
 });
 
 
