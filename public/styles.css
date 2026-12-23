@@ -469,3 +469,11 @@ main { width: min(1080px, calc(100% - 2.5rem)); }
   .form-grid { grid-template-columns: 1fr; }
   .section-heading { flex-direction: column; align-items: stretch; }
 }
+
+
+/* Professional section navigation */
+.main-nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent-strong);font-weight:800}
+.profile-about-link{display:inline-flex;align-self:flex-start;margin:.25rem 0 .75rem;padding:.55rem .8rem;border:1px solid var(--border);border-radius:.65rem;text-decoration:none;font-weight:700}
+.search-anchor{position:absolute;top:-6rem;scroll-margin-top:6rem}
+#home{scroll-margin-top:5.5rem}#posts,#account,#about{scroll-margin-top:5.5rem}
+@media(max-width:760px){.main-nav{display:flex;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;grid-column:1/-1}.main-nav a{flex:0 0 auto}.header-actions{grid-column:1/-1}}

@@ -11,16 +11,16 @@
   <meta name="color-scheme" content="light dark">
   <title>فناوری بلاگ | آموزش و تجربه فناوری</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261223-8">
-  <script src="/app.js?v=20261223-8" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261223-9">
+  <script src="/app.js?v=20261223-9" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">رفتن به محتوای اصلی</a>
 
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/" aria-label="صفحه اصلی فناوری بلاگ">
-        <span class="brand-mark" aria-hidden="true">ف</span>
+      <a class="brand" href="#home" aria-label="صفحه اصلی فناوری بلاگ">
+        <img class="brand-mark" src="/logo.svg" alt="">
         <span class="brand-copy">
           <strong>فناوری بلاگ</strong>
           <span lang="en" dir="ltr">TECHNOLOGY BLOG</span>
@@ -28,8 +28,10 @@
       </a>
 
       <nav class="main-nav" aria-label="ناوبری اصلی">
+        <a href="#home" data-i18n="navHome">خانه</a>
         <a href="#posts" data-i18n="navPosts">نوشته‌ها</a>
-        <a href="#about" data-i18n="navAbout">درباره ما</a>
+        <a href="#search" data-i18n="navSearch">جست‌وجو</a>
+        <a href="#account" id="profile-nav" data-i18n="navProfile">پروفایل</a>
       </nav>
 
       <div class="header-actions" aria-label="تنظیمات سایت">
@@ -41,7 +43,7 @@
   </header>
 
   <main id="main">
-    <section class="hero-shell" aria-labelledby="hero-title">
+    <section id="home" class="hero-shell" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow"><span aria-hidden="true" class="eyebrow-line"></span> TECHNOLOGY, MADE ACCESSIBLE</p>
         <h1 id="hero-title" data-i18n="welcome">فناوری را بهتر بشناسیم؛ تجربه‌ها را با هم به اشتراک بگذاریم.</h1>
@@ -114,6 +116,7 @@
 
       <div id="profile-panel" class="form-card hidden">
         <h3 data-i18n="profile">پروفایل من</h3>
+        <a class="profile-about-link" href="#about" data-i18n="profileAbout">درباره وب‌سایت</a>
         <form id="profile-form">
           <label for="profile-display" data-i18n="display">نام نمایشی</label><input id="profile-display" required maxlength="60">
           <label for="profile-bio" data-i18n="bio">درباره من</label><textarea id="profile-bio" rows="3" maxlength="500"></textarea>
@@ -188,6 +191,7 @@
       <div class="content-layout">
         <div class="content-main">
           <form id="search-form" class="search-bar" role="search">
+            <span id="search" class="search-anchor" aria-hidden="true"></span>
             <label class="sr-only" for="search-query" data-i18n="searchLabel">جست‌وجوی نوشته‌ها</label>
             <span class="search-symbol" aria-hidden="true">⌕</span>
             <input id="search-query" type="search" placeholder="جست‌وجو در نوشته‌ها" autocomplete="off">
@@ -231,7 +235,7 @@
       </section>
     </section>
 
-    <section id="about" class="about-section" aria-labelledby="about-title">
+    <section id="about" class="about-section hidden" aria-labelledby="about-title">
       <div class="about-banner">
         <div><p class="section-kicker">ABOUT TECHNOLOGY BLOG</p><h2 id="about-title" data-i18n="about">درباره فناوری بلاگ</h2></div>
         <p data-i18n="aboutCopy">فضایی برای انتشار نوشته‌های فارسی و انگلیسی با توجه به دسترس‌پذیری.</p>
@@ -245,7 +249,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <a class="brand footer-brand" href="/" aria-label="صفحه اصلی فناوری بلاگ"><span class="brand-mark" aria-hidden="true">ف</span><span class="brand-copy"><strong>فناوری بلاگ</strong><span lang="en" dir="ltr">TECHNOLOGY BLOG</span></span></a>
+      <a class="brand footer-brand" href="#home" aria-label="صفحه اصلی فناوری بلاگ"><img class="brand-mark" src="/logo.svg" alt=""><span class="brand-copy"><strong>فناوری بلاگ</strong><span lang="en" dir="ltr">TECHNOLOGY BLOG</span></span></a>
       <p data-i18n="footerNote">دانش فناوری، برای همه و به زبان قابل فهم.</p>
       <a href="#main" data-i18n="backToTop">بازگشت به بالای صفحه</a>
     </div>
