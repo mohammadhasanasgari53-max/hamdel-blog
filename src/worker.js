@@ -380,7 +380,10 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const comments=await env.DB.prepare("SELECT c.id,c.body,c.parent_id,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
     const likes=await env.DB.prepare("SELECT COUNT(*) AS count FROM likes WHERE post_id=?").bind(post.id).first();
-    return json({post,comments:comments.results||[],likes:likes?.count||0});
+    const views=await env.DB.prepare("SELECT COUNT(*) AS count FROM post_views WHERE post_id=?").bind(post.id).first();
+    const viewer=await hash((request.headers.get("CF-Connecting-IP")||"anonymous")+"|"+(request.headers.get("User-Agent")||"")+"|"+post.id);
+    await env.DB.prepare("INSERT OR IGNORE INTO post_views(post_id,viewer_key) VALUES(?,?)").bind(post.id,viewer).run();
+    return json({post,comments:comments.results||[],likes:likes?.count||0,views:views?.count||0});
    }
    if(path==="/api/posts"&&method==="POST"){
     if(!user)return json({error:"برای نوشتن وارد حساب شو."},401);
@@ -414,7 +417,9 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const d=await readBody(request),body=clean(d?.body,2000);if(body.length<2)return json({error:"متن دیدگاه کوتاه است."},400);
-    const commentId=uid();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(commentId,post.id,user.id,body).run();
+    const parentId=typeof d?.parent_id==="string"?d.parent_id:null;
+    if(parentId){const parent=await env.DB.prepare("SELECT id FROM comments WHERE id=? AND post_id=? AND status='approved'").bind(parentId,post.id).first();if(!parent)return json({error:"دیدگاه مرجع معتبر نیست."},400);}
+    const commentId=uid();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body,parent_id) VALUES(?,?,?,?,?)").bind(commentId,post.id,user.id,body,parentId).run();
     if(post.author_id!==user.id)await env.DB.prepare("INSERT INTO notifications(id,user_id,type,title,body,target_url) VALUES(?,?,?,?,?,?)").bind(uid(),post.author_id,"comment","دیدگاه تازه","برای یکی از نوشته‌هایت دیدگاه تازه‌ای ثبت شده است.","#post="+encodeURIComponent(slug)).run();
     return json({ok:true,message:"دیدگاه پس از بررسی نمایش داده می‌شود."},201);
    }
