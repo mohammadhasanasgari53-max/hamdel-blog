@@ -50,6 +50,25 @@ async function saveTaxonomy(postId,categoryId,tags,env){
  await env.DB.batch(statements);
 }
 const slugify=s=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,70)||"post";
+
+async function rateAllowed(env,key,limit=5,windowSeconds=600){
+ const now=Math.floor(Date.now()/1000),window=windowSeconds;
+ const r=await env.DB.prepare("INSERT INTO rate_limits(bucket,hits,window_started) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN window_started<=? THEN 1 ELSE hits+1 END,window_started=CASE WHEN window_started<=? THEN excluded.window_started ELSE window_started END WHERE window_started<=? OR hits<?").bind(key,now,now-window,now-window,now-window,limit).run();
+ return (r.meta?.changes||0)>0;
+}
+async function sendMail(env,to,subject,html){
+ if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return false;
+ const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.EMAIL_FROM,to:[to],subject,html})});
+ return response.ok;
+}
+async function issueEmailToken(env,user,purpose){
+ const raw=b64(crypto.getRandomValues(new Uint8Array(32))),tokenHash=await hash(raw),id=uid();
+ await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose=?").bind(user.id,purpose).run();
+ const expires=new Date(Date.now()+3600000).toISOString();
+ await env.DB.prepare("INSERT INTO email_tokens(id,user_id,token_hash,purpose,expires_at) VALUES(?,?,?,?,?)").bind(id,user.id,tokenHash,purpose,expires).run();
+ return raw;
+}
+
 async function createSession(userId,env){
  const token=b64(crypto.getRandomValues(new Uint8Array(32)));
  const expires=new Date(Date.now()+1000*60*60*24*14).toISOString();
@@ -105,6 +124,39 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const token=await createSession(user.id,env);
     return json({user:publicUser(user)},200,{"set-cookie":sessionCookie(token,1209600)});
    }
+
+   if(path==="/api/auth/verify-email/request"&&method==="POST"){
+    const d=await readBody(request),email=clean(d?.email,190).toLowerCase();
+    if(!email)return json({error:"ایمیل معتبر لازم است."},400);
+    if(!await rateAllowed(env,"verify:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
+    const target=await env.DB.prepare("SELECT id,email,email_verified FROM users WHERE email=?").bind(email).first();
+    if(target&&!target.email_verified){const token=await issueEmailToken(env,target,"verify_email"),link=url.origin+"/?verify="+encodeURIComponent(token);await sendMail(env,target.email,"تأیید ایمیل فناوری بلاگ",'<p>برای تأیید ایمیل روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
+    return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، پیوند تأیید ارسال می‌شود."});
+   }
+   if(path==="/api/auth/verify-email"&&method==="POST"){
+    const d=await readBody(request),token=clean(d?.token,100),tokenHash=await hash(token);
+    const row=await env.DB.prepare("SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='verify_email' AND expires_at>?").bind(tokenHash,new Date().toISOString()).first();
+    if(!row)return json({error:"پیوند تأیید منقضی یا نامعتبر است."},400);
+    await env.DB.batch([env.DB.prepare("UPDATE users SET email_verified=1 WHERE id=?").bind(row.user_id),env.DB.prepare("DELETE FROM email_tokens WHERE token_hash=?").bind(tokenHash)]);
+    return json({ok:true,message:"ایمیل با موفقیت تأیید شد."});
+   }
+   if(path==="/api/auth/password-reset/request"&&method==="POST"){
+    const d=await readBody(request),email=clean(d?.email,190).toLowerCase();
+    if(!email)return json({error:"ایمیل معتبر لازم است."},400);
+    if(!await rateAllowed(env,"reset:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
+    const target=await env.DB.prepare("SELECT id,email FROM users WHERE email=?").bind(email).first();
+    if(target){const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/?reset="+encodeURIComponent(token);await sendMail(env,target.email,"بازیابی گذرواژه فناوری بلاگ",'<p>برای تعیین گذرواژه تازه روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
+    return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، دستورالعمل بازیابی ارسال می‌شود."});
+   }
+   if(path==="/api/auth/password-reset/complete"&&method==="POST"){
+    const d=await readBody(request),token=clean(d?.token,100),password=typeof d?.password==="string"?d.password:"";
+    if(password.length<12||password.length>128)return json({error:"گذرواژه باید بین ۱۲ تا ۱۲۸ نویسه باشد."},400);
+    const tokenHash=await hash(token),row=await env.DB.prepare("SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?").bind(tokenHash,new Date().toISOString()).first();
+    if(!row)return json({error:"پیوند بازیابی منقضی یا نامعتبر است."},400);
+    await env.DB.batch([env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await passwordHash(password),row.user_id),env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(row.user_id),env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose='reset_password'").bind(row.user_id)]);
+    return json({ok:true,message:"گذرواژه تغییر کرد. اکنون وارد حساب شو."});
+   }
+
    if(path==="/api/auth/logout"&&method==="POST"){
     const token=cookie(request,cookieName);if(token)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(token)).run();
     return json({ok:true},200,{"set-cookie":clearCookie()});
