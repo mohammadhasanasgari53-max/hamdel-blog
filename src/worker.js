@@ -59,8 +59,9 @@ async function saveTaxonomy(postId,categoryId,tags,env){
  await env.DB.batch(statements);
 }
 const slugify=s=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,70)||"post";
-const normalizeSearch=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ةۀ]/g,"ه").replace(/[إأآٱ]/g,"ا").replace(/ؤ/g,"و").replace(/[\s\u200c]+/g," ").trim();
-const searchColumn=column=>`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(COALESCE(${column},'')),'ي','ی'),'ى','ی'),'ك','ک'),'ة','ه'),'ۀ','ه'),'أ','ا')`;
+const SEARCH_CHAR_REPLACEMENTS=[["ي","ی"],["ى","ی"],["ك","ک"],["ة","ه"],["ۀ","ه"],["أ","ا"],["إ","ا"],["آ","ا"],["ٱ","ا"],["ؤ","و"],["ئ","ی"],["ـ",""],["‌"," "],["ً",""],["ٌ",""],["ٍ",""],["َ",""],["ُ",""],["ِ",""],["ّ",""],["ْ",""],["ٰ",""]];
+const normalizeSearch=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ةۀ]/g,"ه").replace(/[إأآٱ]/g,"ا").replace(/ؤ/g,"و").replace(/ئ/g,"ی").replace(/[\s\u200c]+/g," ").trim();
+const searchColumn=column=>SEARCH_CHAR_REPLACEMENTS.reduce((expression,pair)=>"REPLACE("+expression+",'"+pair[0]+"','"+pair[1]+"')","LOWER(COALESCE("+column+",''))");
 
 async function rateAllowed(env,key,limit=5,windowSeconds=600){
  const now=Math.floor(Date.now()/1000),window=windowSeconds;
