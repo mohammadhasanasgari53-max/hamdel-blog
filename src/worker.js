@@ -84,6 +84,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    if(!env.DB)return json({error:"Database is not configured"},503);
    if(["POST","PUT","PATCH","DELETE"].includes(method)&&!requireOrigin(request,url))return json({error:"Invalid request origin"},403);
    if(path==="/api/auth/register"&&method==="POST"){
+    if(!await rateAllowed(env,"register:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),5,3600))return json({error:"تعداد درخواست‌های ثبت‌نام زیاد است. بعداً تلاش کن."},429);
     stage="register:read-body";
     const d=await readBody(request);if(!d)return json({error:"Invalid JSON"},400);
     const username=clean(d.username,30).toLowerCase(),display=clean(d.display_name,60),email=clean(d.email,190).toLowerCase(),password=typeof d.password==="string"?d.password:"";
@@ -117,6 +118,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     return json({user:{id,username,display_name:display,bio:"",role:"author"}},201,{"set-cookie":sessionCookie(token,1209600)});
    }
    if(path==="/api/auth/login"&&method==="POST"){
+    if(!await rateAllowed(env,"login:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),8,900))return json({error:"تلاش‌های ورود بیش از حد مجاز است. کمی بعد تلاش کن."},429);
     const d=await readBody(request);if(!d)return json({error:"Invalid JSON"},400);
     const identity=clean(d.identity,190).toLowerCase(),password=typeof d.password==="string"?d.password:"";
     const user=await env.DB.prepare("SELECT * FROM users WHERE username=? OR email=?").bind(identity,identity).first();
@@ -126,6 +128,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
 
    if(path==="/api/auth/verify-email/request"&&method==="POST"){
+    if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return json({error:"سرویس ارسال ایمیل هنوز توسط مدیر سایت پیکربندی نشده است."},503);
     const d=await readBody(request),email=clean(d?.email,190).toLowerCase();
     if(!email)return json({error:"ایمیل معتبر لازم است."},400);
     if(!await rateAllowed(env,"verify:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
@@ -141,6 +144,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     return json({ok:true,message:"ایمیل با موفقیت تأیید شد."});
    }
    if(path==="/api/auth/password-reset/request"&&method==="POST"){
+    if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return json({error:"سرویس ارسال ایمیل هنوز توسط مدیر سایت پیکربندی نشده است."},503);
     const d=await readBody(request),email=clean(d?.email,190).toLowerCase();
     if(!email)return json({error:"ایمیل معتبر لازم است."},400);
     if(!await rateAllowed(env,"reset:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
@@ -215,15 +219,17 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path==="/api/admin/overview"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
-    const [users,posts,published,drafts,pending,comments]=await Promise.all([
+    const [users,posts,published,drafts,pending,comments,views,reports]=await Promise.all([
      env.DB.prepare("SELECT COUNT(*) AS n FROM users").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM posts").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='draft'").first(),
      env.DB.prepare("SELECT COUNT(*) AS n FROM comments WHERE status='pending'").first(),
-     env.DB.prepare("SELECT COUNT(*) AS n FROM comments").first()
+     env.DB.prepare("SELECT COUNT(*) AS n FROM comments").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM post_views").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM moderation_reports WHERE status='open'").first()
     ]);
-    return json({stats:{users:users?.n||0,posts:posts?.n||0,published:published?.n||0,drafts:drafts?.n||0,pending_comments:pending?.n||0,comments:comments?.n||0}});
+    return json({stats:{users:users?.n||0,posts:posts?.n||0,published:published?.n||0,drafts:drafts?.n||0,pending_comments:pending?.n||0,comments:comments?.n||0,views:views?.n||0,open_reports:reports?.n||0}});
    }
    if(path==="/api/admin/users"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
