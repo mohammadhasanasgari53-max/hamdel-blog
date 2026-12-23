@@ -420,7 +420,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/comments")&&method==="POST"){
     if(!user)return json({error:"برای ثبت دیدگاه وارد حساب شو."},401);
-    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id,author_id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const d=await readBody(request),body=clean(d?.body,2000);if(body.length<2)return json({error:"متن دیدگاه کوتاه است."},400);
     const parentId=typeof d?.parent_id==="string"?d.parent_id:null;
