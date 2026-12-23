@@ -100,7 +100,8 @@
           <button class="button button-primary" type="submit" data-i18n="login">ورود</button>
         </form>
 
-        <form id="register-form" class="form-card">
+        <p id="registration-closed-notice" class="status" role="status" data-i18n="registrationClosed">ثبت‌نام عمومی فعلاً بسته است و پس از تکمیل اطلاعات مسئول سایت و راه تماس فعال خواهد شد.</p>
+        <form id="register-form" class="form-card" hidden>
           <div class="form-heading"><span class="form-icon" aria-hidden="true">＋</span><div><h3 data-i18n="register">ساخت حساب</h3><p data-i18n="registerHint">برای نوشتن و مشارکت در گفت‌وگوها عضو شوید.</p></div></div>
           <label for="reg-display" data-i18n="display">نام نمایشی</label>
           <input id="reg-display" name="display_name" autocomplete="name" required maxlength="60">
