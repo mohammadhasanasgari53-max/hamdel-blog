@@ -383,9 +383,9 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/restore")&&method==="POST"){
     if(!user)return json({error:"برای بازیابی نسخه وارد حساب شو."},401);
-    const match=path.match(/^\\/api\\/posts\\/([^/]+)\\/revisions\\/([^/]+)\\/restore$/);
-    if(!match)return json({error:"نشانی بازیابی معتبر نیست."},400);
-    const postId=decodeURIComponent(match[1]),revisionId=decodeURIComponent(match[2]);
+    const parts=path.split("/");
+    if(parts.length!==7||parts[1]!=="api"||parts[2]!=="posts"||parts[4]!=="revisions"||parts[6]!=="restore")return json({error:"نشانی بازیابی معتبر نیست."},400);
+    const postId=decodeURIComponent(parts[3]),revisionId=decodeURIComponent(parts[5]);
     const post=await env.DB.prepare("SELECT * FROM posts WHERE id=?").bind(postId).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     if(post.author_id!==user.id&&user.role!=="admin")return json({error:"اجازه بازیابی این نوشته را نداری."},403);
