@@ -33,6 +33,21 @@ async function currentUser(req,env){
  return row||null;
 }
 const publicUser=u=>({id:u.id,username:u.username,display_name:u.display_name,bio:u.bio||"",role:u.role});
+const adminUser=u=>u&&u.role==="admin";
+async function saveTaxonomy(postId,categoryId,tags,env){
+ const statements=[
+  env.DB.prepare("DELETE FROM post_categories WHERE post_id=?").bind(postId),
+  env.DB.prepare("DELETE FROM post_tags WHERE post_id=?").bind(postId)
+ ];
+ if(categoryId) statements.push(env.DB.prepare("INSERT INTO post_categories(post_id,category_id) SELECT ?,id FROM categories WHERE id=?").bind(postId,categoryId));
+ const cleanTags=[...new Set((Array.isArray(tags)?tags:[]).map(x=>clean(x,32).replace(/[,#]/g,"")).filter(Boolean))].slice(0,8);
+ for(const name of cleanTags){
+  const slug=slugify(name);
+  statements.push(env.DB.prepare("INSERT OR IGNORE INTO tags(id,name,slug) VALUES(?,?,?)").bind(uid(),name,slug));
+  statements.push(env.DB.prepare("INSERT OR IGNORE INTO post_tags(post_id,tag_id) SELECT ?,id FROM tags WHERE slug=?").bind(postId,slug));
+ }
+ await env.DB.batch(statements);
+}
 const slugify=s=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,70)||"post";
 async function createSession(userId,env){
  const token=b64(crypto.getRandomValues(new Uint8Array(32)));
@@ -102,16 +117,137 @@ export default {async fetch(request,env){
     await env.DB.prepare("UPDATE users SET display_name=?,bio=? WHERE id=?").bind(display,bio,user.id).run();
     return json({ok:true,user:{...publicUser(user),display_name:display,bio}});
    }
+   if(path==="/api/account/password"&&method==="POST"){
+    if(!user)return json({error:"برای این کار وارد حساب شو."},401);
+    const d=await readBody(request),oldPassword=typeof d?.current_password==="string"?d.current_password:"",newPassword=typeof d?.new_password==="string"?d.new_password:"";
+    if(newPassword.length<12||newPassword.length>128)return json({error:"گذرواژه جدید باید بین ۱۲ تا ۱۲۸ نویسه باشد."},400);
+    const row=await env.DB.prepare("SELECT password_hash FROM users WHERE id=?").bind(user.id).first();
+    if(!row||!(await verifyPassword(oldPassword,row.password_hash)))return json({error:"گذرواژه فعلی درست نیست."},401);
+    const nextHash=await passwordHash(newPassword),token=b64(crypto.getRandomValues(new Uint8Array(32))),tokenHash=await hash(token),expires=new Date(Date.now()+1000*60*60*24*14).toISOString();
+    await env.DB.batch([
+     env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(nextHash,user.id),
+     env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id),
+     env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(tokenHash,user.id,expires)
+    ]);
+    return json({ok:true,message:"گذرواژه تغییر کرد و نشست‌های قبلی بسته شدند."},200,{"set-cookie":sessionCookie(token,1209600)});
+   }
+   if(path==="/api/auth/logout-all"&&method==="POST"){
+    if(!user)return json({error:"برای این کار وارد حساب شو."},401);
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id).run();
+    return json({ok:true},200,{"set-cookie":clearCookie()});
+   }
+   if(path==="/api/account/delete"&&method==="POST"){
+    if(!user)return json({error:"برای این کار وارد حساب شو."},401);
+    const d=await readBody(request),password=typeof d?.password==="string"?d.password:"";
+    const row=await env.DB.prepare("SELECT password_hash,role FROM users WHERE id=?").bind(user.id).first();
+    if(!row||!(await verifyPassword(password,row.password_hash)))return json({error:"برای حذف حساب، گذرواژه فعلی را درست وارد کن."},401);
+    if(row.role==="admin"){
+     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin'").first();
+     if((count?.n||0)<=1)return json({error:"آخرین مدیر سایت نمی‌تواند حسابش را حذف کند. ابتدا مدیر دیگری تعیین کن."},409);
+    }
+    await env.DB.prepare("DELETE FROM users WHERE id=?").bind(user.id).run();
+    return json({ok:true},200,{"set-cookie":clearCookie()});
+   }
+   if(path==="/api/admin/bootstrap"&&method==="POST"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    if(!env.ADMIN_BOOTSTRAP_SECRET)return json({error:"کلید راه‌اندازی مدیر هنوز در تنظیمات سرور ثبت نشده است."},503);
+    if(request.headers.get("x-admin-bootstrap-key")!==env.ADMIN_BOOTSTRAP_SECRET)return json({error:"کلید راه‌اندازی نادرست است."},403);
+    const nonce=uid();
+    const results=await env.DB.batch([
+     env.DB.prepare("INSERT INTO app_settings(key,value) SELECT 'admin_bootstrap_used',? WHERE NOT EXISTS (SELECT 1 FROM app_settings WHERE key='admin_bootstrap_used') AND NOT EXISTS (SELECT 1 FROM users WHERE role='admin')").bind(nonce),
+     env.DB.prepare("UPDATE users SET role='admin' WHERE id=? AND EXISTS (SELECT 1 FROM app_settings WHERE key='admin_bootstrap_used' AND value=?)").bind(user.id,nonce)
+    ]);
+    if(!(results?.[1]?.meta?.changes>0))return json({error:"راه‌اندازی مدیر قبلاً انجام شده یا امکان آن وجود ندارد."},409);
+    return json({ok:true,user:{...publicUser(user),role:"admin"}});
+   }
+   if(path==="/api/admin/overview"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const [users,posts,published,drafts,pending,comments]=await Promise.all([
+     env.DB.prepare("SELECT COUNT(*) AS n FROM users").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM posts").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='draft'").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM comments WHERE status='pending'").first(),
+     env.DB.prepare("SELECT COUNT(*) AS n FROM comments").first()
+    ]);
+    return json({stats:{users:users?.n||0,posts:posts?.n||0,published:published?.n||0,drafts:drafts?.n||0,pending_comments:pending?.n||0,comments:comments?.n||0}});
+   }
+   if(path==="/api/admin/users"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT id,username,display_name,email,role,created_at FROM users ORDER BY created_at DESC LIMIT 200").all();
+    return json({users:r.results||[]});
+   }
+   if(path.startsWith("/api/admin/users/")&&method==="PATCH"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/users/".length),d=await readBody(request),role=d?.role;
+    if(!["author","admin"].includes(role))return json({error:"نقش انتخاب‌شده معتبر نیست."},400);
+    if(id===user.id&&role!=="admin")return json({error:"نمی‌توانی نقش مدیریتی حساب فعلی را حذف کنی."},409);
+    if(role!=="admin"){
+     const target=await env.DB.prepare("SELECT role FROM users WHERE id=?").bind(id).first();
+     if(target?.role==="admin"){
+      const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE role='admin'").first();
+      if((count?.n||0)<=1)return json({error:"نمی‌توان آخرین مدیر را تنزل داد."},409);
+     }
+    }
+    await env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(role,id).run();
+    return json({ok:true});
+   }
+   if(path==="/api/admin/posts"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.status,p.created_at,p.updated_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id ORDER BY p.updated_at DESC LIMIT 200").all();
+    return json({posts:r.results||[]});
+   }
+   if(path.startsWith("/api/admin/posts/")&&method==="PATCH"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/posts/".length),d=await readBody(request);
+    if(!["draft","published","hidden"].includes(d?.status))return json({error:"وضعیت نوشته معتبر نیست."},400);
+    await env.DB.prepare("UPDATE posts SET status=?,published_at=CASE WHEN ?='published' THEN COALESCE(published_at,?) ELSE published_at END,updated_at=? WHERE id=?").bind(d.status,d.status,new Date().toISOString(),new Date().toISOString(),id).run();
+    return json({ok:true});
+   }
+   if(path==="/api/admin/comments"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT c.id,c.body,c.status,c.created_at,u.username,u.display_name,p.title AS post_title FROM comments c JOIN users u ON u.id=c.user_id JOIN posts p ON p.id=c.post_id ORDER BY c.created_at DESC LIMIT 200").all();
+    return json({comments:r.results||[]});
+   }
+   if(path.startsWith("/api/admin/comments/")&&method==="PATCH"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/comments/".length),d=await readBody(request);
+    if(!["pending","approved","hidden"].includes(d?.status))return json({error:"وضعیت دیدگاه معتبر نیست."},400);
+    await env.DB.prepare("UPDATE comments SET status=? WHERE id=?").bind(d.status,id).run();
+    return json({ok:true});
+   }
+   if(path==="/api/categories"&&method==="GET"){
+    const r=await env.DB.prepare("SELECT id,name_fa,name_en,slug FROM categories ORDER BY name_fa").all();
+    return json({categories:r.results||[]});
+   }
+   if(path==="/api/admin/categories"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT id,name_fa,name_en,slug FROM categories ORDER BY name_fa").all();
+    return json({categories:r.results||[]});
+   }
+   if(path==="/api/admin/categories"&&method==="POST"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const d=await readBody(request),fa=clean(d?.name_fa,60),en=clean(d?.name_en,60);
+    if(!fa||!en)return json({error:"نام فارسی و انگلیسی دسته‌بندی لازم است."},400);
+    const id=uid(),slug=slugify(fa)+"-"+id.slice(0,6);
+    await env.DB.prepare("INSERT INTO categories(id,name_fa,name_en,slug) VALUES(?,?,?,?)").bind(id,fa,en,slug).run();
+    return json({ok:true,id},201);
+   }
+   if(path.startsWith("/api/admin/categories/")&&method==="DELETE"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    await env.DB.prepare("DELETE FROM categories WHERE id=?").bind(path.slice("/api/admin/categories/".length)).run();
+    return json({ok:true});
+   }
    if(path==="/api/posts"&&method==="GET"){
     const q=clean(url.searchParams.get("q"),100),limit=Math.min(Math.max(Number(url.searchParams.get("limit"))||20,1),50);
     const result=q
-      ?await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?) ORDER BY p.published_at DESC LIMIT ?").bind("%"+q+"%","%"+q+"%","%"+q+"%",limit).all()
+      ?await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,p.cover_url,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?) ORDER BY p.published_at DESC LIMIT ?").bind("%"+q+"%","%"+q+"%","%"+q+"%",limit).all()
       :await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' ORDER BY p.published_at DESC LIMIT ?").bind(limit).all();
     return json({posts:result.results||[]});
    }
    if(path.startsWith("/api/posts/")&&method==="GET"){
     const slug=decodeURIComponent(path.slice(11));
-    const post=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.published_at,p.author_id,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
+    const post=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.published_at,p.cover_url,p.author_id,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const comments=await env.DB.prepare("SELECT c.id,c.body,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
     const likes=await env.DB.prepare("SELECT COUNT(*) AS count FROM likes WHERE post_id=?").bind(post.id).first();
@@ -123,7 +259,8 @@ export default {async fetch(request,env){
     if(title.length<3||body.length<20)return json({error:"عنوان حداقل ۳ و متن نوشته حداقل ۲۰ نویسه باشد."},400);
     const status=d.status==="published"?"published":"draft",id=uid();
     let slug=slugify(title)+"-"+id.slice(0,8);
-    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null).run();
+    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at,cover_url) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500)).run();
+    if(d.category_id||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true,post:{id,title,slug,status}},201);
    }
    if(path.startsWith("/api/posts/")&&["PUT","DELETE"].includes(method)){
@@ -135,7 +272,8 @@ export default {async fetch(request,env){
     if(method==="DELETE"){await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();return json({ok:true});}
     const d=await readBody(request),title=clean(d?.title,160),body=clean(d?.body,30000),excerpt=clean(d?.excerpt,300),status=d.status==="published"?"published":"draft";
     if(title.length<3||body.length<20)return json({error:"عنوان یا متن نوشته کوتاه است."},400);
-    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",status,new Date().toISOString(),status==="published"?(post.published_at||new Date().toISOString()):null,id).run();
+    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",status,new Date().toISOString(),status==="published"?(post.published_at||new Date().toISOString()):null,clean(d.cover_url,500),id).run();
+    if(d.category_id!==undefined||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true});
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/comments")&&method==="POST"){
@@ -158,7 +296,10 @@ export default {async fetch(request,env){
    }
    if(path==="/api/my/posts"&&method==="GET"){
     if(!user)return json({error:"وارد حساب شو."},401);
-    const r=await env.DB.prepare("SELECT id,title,slug,excerpt,body,language,status,updated_at FROM posts WHERE author_id=? ORDER BY updated_at DESC LIMIT 100").bind(user.id).all();
+    const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,
+ (SELECT pc.category_id FROM post_categories pc WHERE pc.post_id=p.id LIMIT 1) AS category_id,
+ (SELECT json_group_array(t.name) FROM post_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.post_id=p.id) AS tags_json
+ FROM posts p WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 100").bind(user.id).all();
     return json({posts:r.results||[]});
    }
    return json({error:"Not found"},404);
