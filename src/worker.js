@@ -1,4 +1,4 @@
-const securityHeaders={"x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","cross-origin-opener-policy":"same-origin"};
+const securityHeaders={"x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","cross-origin-opener-policy":"same-origin","strict-transport-security":"max-age=31536000; includeSubDomains"};
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...securityHeaders,...headers}});
 const cookieName="__Host-hb_session";
 const uid=()=>crypto.randomUUID();
@@ -75,7 +75,7 @@ async function createSession(userId,env){
  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await hash(token),userId,expires).run();
  return token;
 }
-export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=new Date().toISOString();await env.DB.prepare("UPDATE posts SET status='published',published_at=COALESCE(published_at,?),updated_at=? WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=?").bind(now,now,now).run();},async fetch(request,env){
+export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=new Date().toISOString(),epoch=Math.floor(Date.now()/1000);await env.DB.batch([env.DB.prepare("UPDATE posts SET status='published',published_at=COALESCE(published_at,?),updated_at=? WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=?").bind(now,now,now),env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now),env.DB.prepare("DELETE FROM email_tokens WHERE expires_at<=?").bind(now),env.DB.prepare("DELETE FROM rate_limits WHERE window_started<?").bind(epoch-86400)]);},async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  let stage="request";
  try{
@@ -293,6 +293,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    if(path.startsWith("/api/posts/")&&path.endsWith("/report")&&method==="POST"){
     const slug=decodeURIComponent(path.slice(11,-7)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
+    if(!await rateAllowed(env,"report:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),5,3600))return json({error:"تعداد گزارش‌های ارسالی بیش از حد مجاز است. بعداً تلاش کن."},429);
     const d=await readBody(request),reason=clean(d?.reason,80),details=clean(d?.details,1000);
     if(reason.length<3)return json({error:"دلیل گزارش را مشخص کن."},400);
     await env.DB.prepare("INSERT INTO moderation_reports(id,reporter_id,post_id,reason,details) VALUES(?,?,?,?,?)").bind(uid(),user?.id||null,post.id,reason,details).run();
@@ -422,6 +423,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!user)return json({error:"برای ثبت دیدگاه وارد حساب شو."},401);
     const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id,author_id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
+    if(!await rateAllowed(env,"comment:"+await hash(user.id),8,600))return json({error:"تعداد دیدگاه‌های ارسالی بیش از حد مجاز است. بعداً تلاش کن."},429);
     const d=await readBody(request),body=clean(d?.body,2000);if(body.length<2)return json({error:"متن دیدگاه کوتاه است."},400);
     const parentId=typeof d?.parent_id==="string"?d.parent_id:null;
     if(parentId){const parent=await env.DB.prepare("SELECT id FROM comments WHERE id=? AND post_id=? AND status='approved'").bind(parentId,post.id).first();if(!parent)return json({error:"دیدگاه مرجع معتبر نیست."},400);}
@@ -465,5 +467,5 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    headers.set("content-security-policy","default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; upgrade-insecure-requests");
   }
   return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
- }catch(e){const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,stage,message:e?.message,stack:e?.stack});const diagnostic=path==="/api/auth/register"?" (مرحله تشخیصی: "+stage+")":"";return json({error:"خطای داخلی سرویس. دوباره تلاش کن."+diagnostic,reference},500);}
+ }catch(e){const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,stage,message:e?.message,stack:e?.stack});return json({error:"خطای داخلی سرویس. دوباره تلاش کن.",reference},500);}
 }};

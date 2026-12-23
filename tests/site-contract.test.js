@@ -148,3 +148,50 @@ test("English language mode translates static and dynamic interface strings", ()
   assert.match(html, /data-i18n="resetSubmit"/);
   assert.match(html, /data-i18n-aria="mainNavigation"/);
 });
+
+
+test("every English interface key has a Persian translation", () => {
+  const fa = js.match(/fa:\{([\s\S]*?)\},\nen:\{/);
+  const en = js.match(/en:\{([\s\S]*?)\}\};\nconst say/);
+  assert.ok(fa && en, "language dictionaries could not be located");
+  const englishKeys = [...en[1].matchAll(/(?:^|,)([A-Za-z][A-Za-z0-9_]*):"/g)].map((m) => m[1]);
+  const missing = englishKeys.filter((key) => !new RegExp("(?:^|,)" + key + ":").test(fa[1]));
+  assert.deepEqual(missing, [], "Persian translations are missing");
+});
+
+test("hero topic labels use valid translated elements", () => {
+  assert.doesNotMatch(html, /<\/span>\s+data-i18n=/);
+  for (const key of ["artTopicOne", "artTopicTwo", "artTopicThree"]) {
+    assert.match(html, new RegExp('<span data-i18n="' + key + '">'));
+  }
+});
+
+
+test("worker applies rate limits to comments and public reports", () => {
+  assert.match(worker, /rateAllowed\(env,"comment:/);
+  assert.match(worker, /rateAllowed\(env,"report:/);
+});
+
+test("scheduled maintenance removes only expired temporary records", () => {
+  assert.match(worker, /DELETE FROM sessions WHERE expires_at<=\?/);
+  assert.match(worker, /DELETE FROM email_tokens WHERE expires_at<=\?/);
+  assert.match(worker, /DELETE FROM rate_limits WHERE window_started<\?/);
+});
+
+test("security headers include HSTS and internal registration stages are not exposed", () => {
+  assert.match(worker, /strict-transport-security/);
+  assert.doesNotMatch(worker, /مرحله تشخیصی/);
+});
+
+test("successful account and comment messages are localized in both languages", () => {
+  assert.match(js, /say\("recovery-status",localizedError\(d\.message\)\)/);
+  assert.match(js, /say\("comment-status",localizedError\(d\.message\)\)/);
+});
+
+
+test("comment and report rate-limit messages have English translations", () => {
+  assert.match(js, /errorTooManyComments:"You have submitted too many comments/);
+  assert.match(js, /errorTooManyReports:"You have submitted too many reports/);
+  assert.match(js, /تعداد دیدگاه‌های ارسالی بیش از حد مجاز است[^"]*":"errorTooManyComments"/);
+  assert.match(js, /تعداد گزارش‌های ارسالی بیش از حد مجاز است[^"]*":"errorTooManyReports"/);
+});

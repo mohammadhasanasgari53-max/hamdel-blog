@@ -7,7 +7,10 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply hamdel-blog-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply hamdel-blog-db --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply hamdel-blog-db --remote",
+    "test": "node --test tests/site-contract.test.js"
   },
-  "devDependencies": { "wrangler": "^4.0.0" }
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
 }
