@@ -539,3 +539,28 @@ button:disabled,.button[aria-disabled="true"]{cursor:not-allowed;opacity:.65}
 
 /* Keep the destination visible when navigation changes without a page reload. */
 .route-focus:focus{outline:3px solid var(--focus);outline-offset:.35rem;border-radius:.2rem;}
+
+
+/* Final mobile usability pass: comfortable touch targets and single-column reading. */
+.button,
+.category-filter,
+.admin-row button,
+.admin-row select {
+  min-height: 2.75rem;
+}
+@media (max-width: 760px) {
+  .post-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .header-actions .button {
+    min-height: 2.75rem;
+  }
+  .main-nav a {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  .category-filter {
+    min-height: 2.75rem;
+  }
+}
