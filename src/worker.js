@@ -56,7 +56,7 @@ async function createSession(userId,env){
  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await hash(token),userId,expires).run();
  return token;
 }
-export default {async fetch(request,env){
+export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=new Date().toISOString();await env.DB.prepare("UPDATE posts SET status='published',published_at=COALESCE(published_at,?),updated_at=? WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=?").bind(now,now,now).run();},async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  let stage="request";
  try{
@@ -217,6 +217,64 @@ export default {async fetch(request,env){
     await env.DB.prepare("UPDATE comments SET status=? WHERE id=?").bind(d.status,id).run();
     return json({ok:true});
    }
+
+   if(path==="/api/bookmarks"&&method==="GET"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.cover_url,p.published_at,u.username,u.display_name FROM bookmarks b JOIN posts p ON p.id=b.post_id JOIN users u ON u.id=p.author_id WHERE b.user_id=? AND p.status='published' ORDER BY b.created_at DESC LIMIT 200").bind(user.id).all();
+    return json({posts:r.results||[]});
+   }
+   if(path.startsWith("/api/posts/")&&path.endsWith("/bookmark")&&method==="POST"){
+    if(!user)return json({error:"برای ذخیره نوشته وارد حساب شو."},401);
+    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    if(!post)return json({error:"نوشته پیدا نشد."},404);
+    const old=await env.DB.prepare("SELECT 1 AS yes FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).first();
+    if(old)await env.DB.prepare("DELETE FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).run();
+    else await env.DB.prepare("INSERT INTO bookmarks(user_id,post_id) VALUES(?,?)").bind(user.id,post.id).run();
+    return json({saved:!old});
+   }
+   if(path.startsWith("/api/posts/")&&path.endsWith("/report")&&method==="POST"){
+    const slug=decodeURIComponent(path.slice(11,-7)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    if(!post)return json({error:"نوشته پیدا نشد."},404);
+    const d=await readBody(request),reason=clean(d?.reason,80),details=clean(d?.details,1000);
+    if(reason.length<3)return json({error:"دلیل گزارش را مشخص کن."},400);
+    await env.DB.prepare("INSERT INTO moderation_reports(id,reporter_id,post_id,reason,details) VALUES(?,?,?,?,?)").bind(uid(),user?.id||null,post.id,reason,details).run();
+    return json({ok:true,message:"گزارش برای بررسی ثبت شد."},201);
+   }
+   if(path==="/api/notifications"&&method==="GET"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    const r=await env.DB.prepare("SELECT id,type,title,body,target_url,is_read,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
+    return json({notifications:r.results||[]});
+   }
+   if(path==="/api/notifications/read-all"&&method==="POST"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    await env.DB.prepare("UPDATE notifications SET is_read=1 WHERE user_id=?").bind(user.id).run();
+    return json({ok:true});
+   }
+   if(path.startsWith("/api/notifications/")&&method==="PATCH"){
+    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
+    await env.DB.prepare("UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?").bind(path.slice(18),user.id).run();
+    return json({ok:true});
+   }
+   if(path==="/api/admin/reports"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT r.id,r.reason,r.details,r.status,r.created_at,p.title AS post_title,c.body AS comment_body,u.username FROM moderation_reports r LEFT JOIN posts p ON p.id=r.post_id LEFT JOIN comments c ON c.id=r.comment_id LEFT JOIN users u ON u.id=r.reporter_id ORDER BY r.created_at DESC LIMIT 200").all();
+    return json({reports:r.results||[]});
+   }
+   if(path.startsWith("/api/admin/reports/")&&method==="PATCH"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const d=await readBody(request);
+    if(!["open","reviewing","resolved","rejected"].includes(d?.status))return json({error:"وضعیت گزارش معتبر نیست."},400);
+    await env.DB.prepare("UPDATE moderation_reports SET status=? WHERE id=?").bind(d.status,path.slice(19)).run();
+    return json({ok:true});
+   }
+   if(path.startsWith("/api/authors/")&&method==="GET"){
+    const username=clean(path.slice(13),30).toLowerCase();
+    const author=await env.DB.prepare("SELECT username,display_name,bio,created_at FROM users WHERE username=?").bind(username).first();
+    if(!author)return json({error:"نویسنده پیدا نشد."},404);
+    const posts=await env.DB.prepare("SELECT id,title,slug,excerpt,cover_url,published_at FROM posts WHERE author_id=(SELECT id FROM users WHERE username=?) AND status='published' ORDER BY published_at DESC LIMIT 100").bind(username).all();
+    return json({author,posts:posts.results||[]});
+   }
+
    if(path==="/api/categories"&&method==="GET"){
     const r=await env.DB.prepare("SELECT id,name_fa,name_en,slug FROM categories ORDER BY name_fa").all();
     return json({categories:r.results||[]});
@@ -256,11 +314,19 @@ export default {async fetch(request,env){
     const rows=result.results||[];
     return json({posts:rows.slice(0,limit),has_more:rows.length>limit});
    }
+
+   if(path.startsWith("/api/posts/")&&path.endsWith("/bookmark-state")&&method==="GET"){
+    if(!user)return json({saved:false});
+    const slug=decodeURIComponent(path.slice(11,-15));
+    const row=await env.DB.prepare("SELECT 1 AS yes FROM bookmarks b JOIN posts p ON p.id=b.post_id WHERE b.user_id=? AND p.slug=?").bind(user.id,slug).first();
+    return json({saved:!!row});
+   }
+
    if(path.startsWith("/api/posts/")&&method==="GET"){
     const slug=decodeURIComponent(path.slice(11));
     const post=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.published_at,p.cover_url,p.author_id,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND p.status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
-    const comments=await env.DB.prepare("SELECT c.id,c.body,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
+    const comments=await env.DB.prepare("SELECT c.id,c.body,c.parent_id,c.created_at,u.username,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.status='approved' ORDER BY c.created_at ASC LIMIT 100").bind(post.id).all();
     const likes=await env.DB.prepare("SELECT COUNT(*) AS count FROM likes WHERE post_id=?").bind(post.id).first();
     return json({post,comments:comments.results||[],likes:likes?.count||0});
    }
@@ -268,9 +334,11 @@ export default {async fetch(request,env){
     if(!user)return json({error:"برای نوشتن وارد حساب شو."},401);
     const d=await readBody(request),title=clean(d?.title,160),body=clean(d?.body,30000),excerpt=clean(d?.excerpt,300);
     if(title.length<3||body.length<20)return json({error:"عنوان حداقل ۳ و متن نوشته حداقل ۲۰ نویسه باشد."},400);
-    const status=d.status==="published"?"published":"draft",id=uid();
+    const scheduledAt=typeof d.scheduled_at==="string"&&Number.isFinite(Date.parse(d.scheduled_at))&&Date.parse(d.scheduled_at)>Date.now()?new Date(d.scheduled_at).toISOString():null;
+    const status=d.status==="published"&&!scheduledAt?"published":"draft",id=uid();
     let slug=slugify(title)+"-"+id.slice(0,8);
-    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at,cover_url) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500)).run();
+    const readingMinutes=Math.max(1,Math.ceil(body.trim().split(" ").length/220));
+    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at,cover_url,scheduled_at,reading_minutes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500),scheduledAt,readingMinutes).run();
     if(d.category_id||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true,post:{id,title,slug,status}},201);
    }
@@ -283,7 +351,9 @@ export default {async fetch(request,env){
     if(method==="DELETE"){await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();return json({ok:true});}
     const d=await readBody(request),title=clean(d?.title,160),body=clean(d?.body,30000),excerpt=clean(d?.excerpt,300),status=d.status==="published"?"published":"draft";
     if(title.length<3||body.length<20)return json({error:"عنوان یا متن نوشته کوتاه است."},400);
-    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",status,new Date().toISOString(),status==="published"?(post.published_at||new Date().toISOString()):null,clean(d.cover_url,500),id).run();
+    const scheduledAt=typeof d.scheduled_at==="string"&&Number.isFinite(Date.parse(d.scheduled_at))&&Date.parse(d.scheduled_at)>Date.now()?new Date(d.scheduled_at).toISOString():null;
+    const nextStatus=status==="published"&&!scheduledAt?"published":"draft";
+    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=?,scheduled_at=?,reading_minutes=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",nextStatus,new Date().toISOString(),nextStatus==="published"?(post.published_at||new Date().toISOString()):null,clean(d.cover_url,500),scheduledAt,Math.max(1,Math.ceil(body.trim().split(" ").length/220)),id).run();
     if(d.category_id!==undefined||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true});
    }
@@ -292,7 +362,8 @@ export default {async fetch(request,env){
     const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const d=await readBody(request),body=clean(d?.body,2000);if(body.length<2)return json({error:"متن دیدگاه کوتاه است."},400);
-    await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(uid(),post.id,user.id,body).run();
+    const commentId=uid();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(commentId,post.id,user.id,body).run();
+    if(post.author_id!==user.id)await env.DB.prepare("INSERT INTO notifications(id,user_id,type,title,body,target_url) VALUES(?,?,?,?,?,?)").bind(uid(),post.author_id,"comment","دیدگاه تازه","برای یکی از نوشته‌هایت دیدگاه تازه‌ای ثبت شده است.","#post="+encodeURIComponent(slug)).run();
     return json({ok:true,message:"دیدگاه پس از بررسی نمایش داده می‌شود."},201);
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/like")&&method==="POST"){
@@ -307,12 +378,19 @@ export default {async fetch(request,env){
    }
    if(path==="/api/my/posts"&&method==="GET"){
     if(!user)return json({error:"وارد حساب شو."},401);
-    const r=await env.DB.prepare(`SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,
+    const r=await env.DB.prepare(`SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,p.scheduled_at,p.reading_minutes,
  (SELECT pc.category_id FROM post_categories pc WHERE pc.post_id=p.id LIMIT 1) AS category_id,
  (SELECT json_group_array(t.name) FROM post_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.post_id=p.id) AS tags_json
  FROM posts p WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 100`).bind(user.id).all();
     return json({posts:r.results||[]});
    }
+
+   if(path==="/api/admin/reports"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT r.id,r.reason,r.details,r.status,r.created_at,p.title AS post_title,c.body AS comment_body,u.username FROM moderation_reports r LEFT JOIN posts p ON p.id=r.post_id LEFT JOIN comments c ON c.id=r.comment_id LEFT JOIN users u ON u.id=r.reporter_id ORDER BY r.created_at DESC LIMIT 200").all();
+    return json({reports:r.results||[]});
+   }
+
    return json({error:"Not found"},404);
   }
   if(!env.ASSETS)return new Response("Assets unavailable",{status:503,headers:securityHeaders});
