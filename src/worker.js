@@ -1,4 +1,4 @@
-const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
+const securityHeaders={"x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","cross-origin-opener-policy":"same-origin"};\nconst json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...securityHeaders,...headers}});
 const cookieName="__Host-hb_session";
 const uid=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -239,11 +239,21 @@ export default {async fetch(request,env){
     return json({ok:true});
    }
    if(path==="/api/posts"&&method==="GET"){
-    const q=clean(url.searchParams.get("q"),100),limit=Math.min(Math.max(Number(url.searchParams.get("limit"))||20,1),50);
-    const result=q
-      ?await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,p.cover_url,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?) ORDER BY p.published_at DESC LIMIT ?").bind("%"+q+"%","%"+q+"%","%"+q+"%",limit).all()
-      :await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE p.status='published' ORDER BY p.published_at DESC LIMIT ?").bind(limit).all();
-    return json({posts:result.results||[]});
+    const q=clean(url.searchParams.get("q"),100);
+    const category=clean(url.searchParams.get("category"),100);
+    const limit=Math.min(Math.max(Number(url.searchParams.get("limit"))||12,1),50);
+    const offset=Math.min(Math.max(Number(url.searchParams.get("offset"))||0,0),10000);
+    const where=["p.status='published'"],bindings=[];
+    if(q){where.push("(p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?)");bindings.push("%"+q+"%","%"+q+"%","%"+q+"%");}
+    if(category){where.push("EXISTS (SELECT 1 FROM post_categories pc WHERE pc.post_id=p.id AND pc.category_id=?)");bindings.push(category);}
+    const sql="SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,p.cover_url, "+
+      "(SELECT c.name_fa FROM categories c JOIN post_categories pc ON pc.category_id=c.id WHERE pc.post_id=p.id LIMIT 1) AS category_name_fa, "+
+      "(SELECT c.name_en FROM categories c JOIN post_categories pc ON pc.category_id=c.id WHERE pc.post_id=p.id LIMIT 1) AS category_name_en, "+
+      "u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE "+where.join(" AND ")+
+      " ORDER BY p.published_at DESC LIMIT ? OFFSET ?";
+    const result=await env.DB.prepare(sql).bind(...bindings,limit+1,offset).all();
+    const rows=result.results||[];
+    return json({posts:rows.slice(0,limit),has_more:rows.length>limit});
    }
    if(path.startsWith("/api/posts/")&&method==="GET"){
     const slug=decodeURIComponent(path.slice(11));
@@ -304,6 +314,14 @@ export default {async fetch(request,env){
    }
    return json({error:"Not found"},404);
   }
-  return env.ASSETS?env.ASSETS.fetch(request):new Response("Assets unavailable",{status:503});
+  if(!env.ASSETS)return new Response("Assets unavailable",{status:503,headers:securityHeaders});
+  const asset=await env.ASSETS.fetch(request);
+  const headers=new Headers(asset.headers);
+  for(const [name,value] of Object.entries(securityHeaders))headers.set(name,value);
+  headers.set("strict-transport-security","max-age=31536000");
+  if(path==="/"||path.endsWith(".html")){
+   headers.set("content-security-policy","default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; upgrade-insecure-requests");
+  }
+  return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
  }catch(e){const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,stage,message:e?.message,stack:e?.stack});const diagnostic=path==="/api/auth/register"?" (مرحله تشخیصی: "+stage+")":"";return json({error:"خطای داخلی سرویس. دوباره تلاش کن."+diagnostic,reference},500);}
 }};
