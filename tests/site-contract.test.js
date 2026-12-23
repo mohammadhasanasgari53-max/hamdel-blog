@@ -368,3 +368,17 @@ test("administrator audit trail is protected and available in the control center
   assert.ok(html.includes('id="admin-audit"'));
   assert.ok(js.includes('api("/api/admin/audit")'));
 });
+
+
+test("administrator audit records password reset, settings, post, comment, and category changes", () => {
+  for (const action of [
+    '"user.password_reset.request"',
+    '"settings.update"',
+    '"post.delete"',
+    '"post.status"',
+    '"comment.delete"',
+    '"category.create"',
+    '"category.update"',
+    '"category.delete"'
+  ]) assert.ok(worker.includes(action), "missing audit event " + action);
+});
