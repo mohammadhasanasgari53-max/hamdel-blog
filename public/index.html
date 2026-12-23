@@ -37,7 +37,7 @@
       <div class="header-actions" aria-label="تنظیمات سایت">
         <button id="language" class="button button-quiet" type="button" aria-label="تغییر زبان">English</button>
         <button id="theme" class="button button-quiet" type="button" aria-label="تغییر پوسته">حالت تیره</button>
-        <button id="account-open" class="button button-primary" type="button">ورود / عضویت</button>
+        <button id="account-open" class="button button-primary" type="button" data-i18n="accountOpen">ورود / عضویت</button>
       </div>
     </div>
   </header>
@@ -115,13 +115,13 @@
       </div>
 
       <div id="recovery-tools" class="subform">
-        <h3>تأیید ایمیل و بازیابی گذرواژه</h3>
-        <form id="verify-email-form" class="form-card"><label for="verify-email">ایمیل حساب برای ارسال پیوند تأیید</label><input id="verify-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline">ارسال پیوند تأیید ایمیل</button></form>
-        <form id="reset-request-form" class="form-card"><label for="reset-email">ایمیل حساب برای بازیابی گذرواژه</label><input id="reset-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline">ارسال پیوند بازیابی</button></form>
+        <h3 data-i18n="recoveryHeading">تأیید ایمیل و بازیابی گذرواژه</h3>
+        <form id="verify-email-form" class="form-card"><label for="verify-email">ایمیل حساب برای ارسال پیوند تأیید</label><input id="verify-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline" data-i18n="sendVerification">ارسال پیوند تأیید ایمیل</button></form>
+        <form id="reset-request-form" class="form-card"><label for="reset-email">ایمیل حساب برای بازیابی گذرواژه</label><input id="reset-email" type="email" autocomplete="email" required><button type="submit" class="button button-outline" data-i18n="sendRecovery">ارسال پیوند بازیابی</button></form>
         <form id="reset-complete-form" class="form-card hidden"><label for="reset-new-password">گذرواژه جدید</label><input id="reset-new-password" type="password" minlength="12" maxlength="128" required><button type="submit" class="button button-primary">ثبت گذرواژه جدید</button></form>
         <p id="recovery-status" class="status" role="status" aria-live="polite"></p>
       </div>
-      <div id="profile-panel" class="form-card hidden">
+      <div id="profile-panel" class="form-card hidden">\n        <div class="workspace-launchers" aria-label="بخش‌های حساب کاربری">\n          <button id="open-editor" class="button button-primary" type="button" data-i18n="openEditor">نوشتن نوشته</button>\n          <button id="open-my-posts" class="button button-outline" type="button" data-i18n="openMyPosts">نوشته‌ها و ذخیره‌ها</button>\n          <button id="open-admin-setup" class="button button-outline" type="button" data-i18n="openAdminSetup">راه‌اندازی مدیر</button>\n          <button id="open-admin" class="button button-outline hidden" type="button" data-i18n="openAdmin">پنل مدیریت</button>\n        </div>
         <h3 data-i18n="profile">پروفایل من</h3>
         <a class="profile-about-link" href="#about" data-i18n="profileAbout">درباره وب‌سایت</a>
         <form id="profile-form">
@@ -151,7 +151,7 @@
     </section>
 
     <section id="editor" class="panel workspace-panel hidden" aria-labelledby="editor-title">
-      <div class="section-heading"><div><p class="section-kicker">PUBLISHING DESK</p><h2 id="editor-title" data-i18n="write">نوشتن نوشته تازه</h2></div></div>
+      <div class="section-heading"><div><p class="section-kicker">PUBLISHING DESK</p><h2 id="editor-title" data-i18n="write">نوشتن نوشته تازه</h2></div><button class="button button-quiet workspace-back" type="button" data-i18n="backToAccount">بازگشت به حساب</button></div>
       <form id="post-form" class="form-card editor-form">
         <label for="post-title" data-i18n="postTitle">عنوان نوشته</label><input id="post-title" maxlength="160" required>
         <label for="post-excerpt" data-i18n="excerpt">خلاصه</label><input id="post-excerpt" maxlength="300">
@@ -161,33 +161,33 @@
         </div>
         <label for="post-tags" data-i18n="tags">برچسب‌ها (با ویرگول جدا کن)</label><input id="post-tags" maxlength="300">
         <label for="post-cover" data-i18n="cover">نشانی تصویر شاخص (اختیاری)</label><input id="post-cover" type="url" maxlength="500" inputmode="url">
-         <label for="post-schedule">زمان‌بندی انتشار (اختیاری)</label><input id="post-schedule" type="datetime-local">
-        <label for="post-body" data-i18n="body">متن نوشته</label><div class="editor-toolbar" role="group" aria-label="ابزارهای قالب‌بندی متن"><button type="button" data-wrap="**" aria-label="درشت‌کردن متن">درشت</button><button type="button" data-wrap="*" aria-label="کج‌کردن متن">کج</button><button type="button" data-prefix="## " aria-label="عنوان فرعی">عنوان</button><button type="button" data-prefix="- " aria-label="افزودن مورد فهرست">فهرست</button><button type="button" data-link="true">پیوند</button></div><textarea id="post-body" rows="14" minlength="20" maxlength="30000" required></textarea><p id="draft-autosave-status" class="status" role="status" aria-live="polite">ذخیره خودکار پیش‌نویس در همین دستگاه فعال است.</p><button id="preview-post" type="button" class="button button-outline">پیش‌نمایش نوشته</button><div id="post-preview" class="article-content hidden" aria-live="polite"></div>
+         <label for="post-schedule" data-i18n="scheduleLabel">زمان‌بندی انتشار (اختیاری)</label><input id="post-schedule" type="datetime-local">
+        <label for="post-body" data-i18n="body">متن نوشته</label><div class="editor-toolbar" role="group" aria-label="ابزارهای قالب‌بندی متن" data-i18n-aria="editorTools"><button type="button" data-wrap="**" aria-label="درشت‌کردن متن" data-i18n="bold">درشت</button><button type="button" data-wrap="*" aria-label="کج‌کردن متن" data-i18n="italic">کج</button><button type="button" data-prefix="## " aria-label="عنوان فرعی" data-i18n="heading">عنوان</button><button type="button" data-prefix="- " aria-label="افزودن مورد فهرست" data-i18n="list">فهرست</button><button type="button" data-link="true" data-i18n="link">پیوند</button></div><textarea id="post-body" rows="14" minlength="20" maxlength="30000" required></textarea><p id="draft-autosave-status" class="status" role="status" aria-live="polite">ذخیره خودکار پیش‌نویس در همین دستگاه فعال است.</p><button id="preview-post" type="button" class="button button-outline" data-i18n="previewPost">پیش‌نمایش نوشته</button><div id="post-preview" class="article-content hidden" aria-live="polite"></div>
         <div class="form-actions"><button type="submit" class="button button-outline" data-status="draft" data-i18n="saveDraft">ذخیره پیش‌نویس</button><button type="submit" class="button button-primary" data-status="published" data-i18n="publish">انتشار نوشته</button></div>
       </form>
       <p id="editor-status" class="status" role="status" aria-live="polite"></p>
     </section>
 
     <section id="my-posts" class="panel workspace-panel hidden" aria-labelledby="my-posts-title">
-      <div class="section-heading"><div><p class="section-kicker">YOUR ARTICLES</p><h2 id="my-posts-title" data-i18n="myPosts">نوشته‌های من</h2></div></div>
+      <div class="section-heading"><div><p class="section-kicker">YOUR ARTICLES</p><h2 id="my-posts-title" data-i18n="myPosts">نوشته‌های من</h2></div><button class="button button-quiet workspace-back" type="button" data-i18n="backToAccount">بازگشت به حساب</button></div>
       <div id="my-post-list"></div>
-       <h3>نوشته‌های ذخیره‌شده</h3><div id="bookmark-list"></div><h3>اعلان‌های حساب</h3><div id="notification-list"></div><button id="notifications-read" class="button button-outline" type="button">علامت‌گذاری همه به‌عنوان خوانده‌شده</button>
+       <h3 data-i18n="savedPosts">نوشته‌های ذخیره‌شده</h3><div id="bookmark-list"></div><h3 data-i18n="accountNotifications">اعلان‌های حساب</h3><div id="notification-list"></div><button id="notifications-read" class="button button-outline" type="button" data-i18n="markRead">علامت‌گذاری همه به‌عنوان خوانده‌شده</button>
     </section>
 
     <section id="admin-setup" class="panel workspace-panel hidden" aria-labelledby="admin-setup-title">
-      <div class="section-heading"><div><p class="section-kicker">SITE OWNERSHIP</p><h2 id="admin-setup-title" data-i18n="adminSetup">راه‌اندازی نخستین مدیر</h2></div></div>
+      <div class="section-heading"><div><p class="section-kicker">SITE OWNERSHIP</p><h2 id="admin-setup-title" data-i18n="adminSetup">راه‌اندازی نخستین مدیر</h2></div><button class="button button-quiet workspace-back" type="button" data-i18n="backToAccount">بازگشت به حساب</button></div>
       <p data-i18n="adminSetupCopy">این بخش فقط برای راه‌اندازی نخستین مدیر سایت است. کلید را فقط در تنظیمات امن Cloudflare ثبت کنید و آن را در مخزن یا اختیار دیگران قرار ندهید.</p>
       <form id="admin-bootstrap-form" class="form-card"><label for="admin-bootstrap-key" data-i18n="adminKey">کلید راه‌اندازی مدیر</label><input id="admin-bootstrap-key" type="password" autocomplete="off" required><button type="submit" class="button button-primary" data-i18n="adminActivate">فعال‌سازی پنل مدیریت</button></form>
     </section>
 
     <section id="admin-panel" class="panel workspace-panel hidden" aria-labelledby="admin-title">
-      <div class="section-heading"><div><p class="section-kicker">CONTROL CENTER</p><h2 id="admin-title" data-i18n="adminPanel">پنل مدیریت</h2></div></div>
+      <div class="section-heading"><div><p class="section-kicker">CONTROL CENTER</p><h2 id="admin-title" data-i18n="adminPanel">پنل مدیریت</h2></div><button class="button button-quiet workspace-back" type="button" data-i18n="backToAccount">بازگشت به حساب</button></div>
       <p id="admin-status" class="status" role="status" aria-live="polite"></p>
       <h3 data-i18n="stats">آمار سایت</h3><div id="admin-stats" class="stats-grid"></div>
       <h3 data-i18n="users">کاربران</h3><div id="admin-users"></div>
       <h3 data-i18n="managePosts">مدیریت نوشته‌ها</h3><div id="admin-posts"></div>
       <h3 data-i18n="manageComments">مدیریت دیدگاه‌ها</h3><div id="admin-comments"></div>
-       <h3>گزارش‌های کاربران</h3><div id="admin-reports"></div>
+       <h3 data-i18n="userReports">گزارش‌های کاربران</h3><div id="admin-reports"></div>
       <h3 data-i18n="categories">دسته‌بندی‌ها</h3><div id="admin-categories"></div>
       <form id="category-form" class="form-card"><label for="category-fa" data-i18n="categoryFa">نام فارسی دسته</label><input id="category-fa" required maxlength="60"><label for="category-en" data-i18n="categoryEn">نام انگلیسی دسته</label><input id="category-en" required maxlength="60"><button type="submit" class="button button-primary" data-i18n="addCategory">افزودن دسته</button></form>
     </section>
@@ -237,7 +237,7 @@
     <section id="post-view" class="panel article-panel hidden" aria-labelledby="post-view-title">
       <button id="back-posts" class="button button-outline" type="button" data-i18n="back">بازگشت به نوشته‌ها</button>
       <article id="post-content" class="article-content"></article>
-      <div class="article-actions"><button id="bookmark-post" class="button button-outline" type="button">ذخیره نوشته</button><button id="report-post" class="button button-outline" type="button">گزارش نوشته</button><button id="like-post" class="button button-outline" type="button" data-i18n="like">پسندیدن</button><span id="like-count" class="like-count" aria-live="polite"></span></div>
+      <div class="article-actions"><button id="bookmark-post" class="button button-outline" type="button" data-i18n="bookmarkPost">ذخیره نوشته</button><button id="report-post" class="button button-outline" type="button" data-i18n="reportPost">گزارش نوشته</button><button id="like-post" class="button button-outline" type="button" data-i18n="like">پسندیدن</button><span id="like-count" class="like-count" aria-live="polite"></span></div>
       <section class="comments-section" aria-labelledby="comments-title">
         <h3 id="comments-title" data-i18n="comments">دیدگاه‌ها</h3><div id="comments-list"></div>
         <form id="comment-form" class="form-card"><label for="comment-body" data-i18n="writeComment">دیدگاه خود را بنویسید</label><textarea id="comment-body" rows="4" maxlength="2000" required></textarea><button type="submit" class="button button-primary" data-i18n="sendComment">ارسال دیدگاه</button></form>
