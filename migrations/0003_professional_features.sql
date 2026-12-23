@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS app_settings (
+ key TEXT PRIMARY KEY,
+ value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tags (
+ id TEXT PRIMARY KEY,
+ name TEXT NOT NULL,
+ slug TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS post_tags (
+ post_id TEXT NOT NULL,
+ tag_id TEXT NOT NULL,
+ PRIMARY KEY(post_id,tag_id),
+ FOREIGN KEY(post_id) REFERENCES posts(id) ON DELETE CASCADE,
+ FOREIGN KEY(tag_id) REFERENCES tags(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_post_tags_tag ON post_tags(tag_id);
+CREATE INDEX IF NOT EXISTS idx_categories_slug ON categories(slug);
+ALTER TABLE posts ADD COLUMN cover_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE posts ADD COLUMN featured INTEGER NOT NULL DEFAULT 0;
