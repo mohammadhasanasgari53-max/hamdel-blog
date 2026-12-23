@@ -272,3 +272,21 @@ test("frontend cache version reflects final API validation changes", () => {
   assert.ok(html.includes("styles.css?v=20261223-13"));
   assert.ok(html.includes("app.js?v=20261223-13"));
 });
+
+
+test("public legal pages exist in Persian and English and are linked from the footer", () => {
+  assert.match(html, /href="\\/privacy\\.html"[^>]*data-i18n="privacyPolicy"/);
+  assert.match(html, /href="\\/terms\\.html"[^>]*data-i18n="termsOfUse"/);
+  assert.match(privacy, /id="fa-policy"/);
+  assert.match(privacy, /id="en-policy"/);
+  assert.match(terms, /id="fa-terms"/);
+  assert.match(terms, /id="en-terms"/);
+});
+
+test("legal pages disclose the operator-contact placeholders and actual data practices", () => {
+  assert.match(privacy, /\\[real contact email\\]/);
+  assert.match(privacy, /Cloudflare Workers and D1/);
+  assert.match(privacy, /up to 14 days/);
+  assert.match(terms, /parent or guardian/);
+  assert.match(terms, /comments may require administrator approval/);
+});
