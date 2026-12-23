@@ -59,6 +59,8 @@ async function saveTaxonomy(postId,categoryId,tags,env){
  await env.DB.batch(statements);
 }
 const slugify=s=>s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,70)||"post";
+const normalizeSearch=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ةۀ]/g,"ه").replace(/[إأآٱ]/g,"ا").replace(/ؤ/g,"و").replace(/[\s\u200c]+/g," ").trim();
+const searchColumn=column=>`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(COALESCE(${column},'')),'ي','ی'),'ى','ی'),'ك','ک'),'ة','ه'),'ۀ','ه'),'أ','ا')`;
 
 async function rateAllowed(env,key,limit=5,windowSeconds=600){
  const now=Math.floor(Date.now()/1000),window=windowSeconds;
@@ -525,18 +527,32 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     return json({ok:true});
    }
    if(path==="/api/posts"&&method==="GET"){
-    const q=clean(url.searchParams.get("q"),100);
+    const rawQuery=clean(url.searchParams.get("q"),100);
+    const q=normalizeSearch(rawQuery);
     const category=clean(url.searchParams.get("category"),100);
     const limit=Math.min(Math.max(Number(url.searchParams.get("limit"))||12,1),50);
     const offset=Math.min(Math.max(Number(url.searchParams.get("offset"))||0,0),10000);
     const where=["p.status='published'"],bindings=[];
-    if(q){where.push("(p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?)");bindings.push("%"+q+"%","%"+q+"%","%"+q+"%");}
+    const titleSearch=searchColumn("p.title"),excerptSearch=searchColumn("p.excerpt"),bodySearch=searchColumn("p.body");
+    if(q){
+     const terms=[...new Set(q.split(" ").filter(Boolean))].slice(0,8);
+     for(const term of terms){
+      const pattern="%"+term+"%";
+      where.push("("+[
+       titleSearch+" LIKE ?",excerptSearch+" LIKE ?",bodySearch+" LIKE ?",
+       "EXISTS (SELECT 1 FROM post_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.post_id=p.id AND "+searchColumn("t.name")+" LIKE ?)",
+       "EXISTS (SELECT 1 FROM post_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.post_id=p.id AND ("+searchColumn("c.name_fa")+" LIKE ? OR "+searchColumn("c.name_en")+" LIKE ?))"
+      ].join(" OR ")+")");
+      bindings.push(pattern,pattern,pattern,pattern,pattern,pattern);
+     }
+    }
     if(category){where.push("EXISTS (SELECT 1 FROM post_categories pc WHERE pc.post_id=p.id AND pc.category_id=?)");bindings.push(category);}
     const sql="SELECT p.id,p.title,p.slug,p.excerpt,p.language,p.published_at,p.cover_url, "+
       "(SELECT c.name_fa FROM categories c JOIN post_categories pc ON pc.category_id=c.id WHERE pc.post_id=p.id LIMIT 1) AS category_name_fa, "+
       "(SELECT c.name_en FROM categories c JOIN post_categories pc ON pc.category_id=c.id WHERE pc.post_id=p.id LIMIT 1) AS category_name_en, "+
       "u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id WHERE "+where.join(" AND ")+
-      " ORDER BY p.published_at DESC LIMIT ? OFFSET ?";
+      " ORDER BY "+(q?"CASE WHEN "+titleSearch+" LIKE ? THEN 0 WHEN "+titleSearch+" LIKE ? THEN 1 ELSE 2 END, ":"")+"p.published_at DESC LIMIT ? OFFSET ?";
+    if(q)bindings.push(q+"%","%"+q+"%");
     const result=await env.DB.prepare(sql).bind(...bindings,limit+1,offset).all();
     const rows=result.results||[];
     return json({posts:rows.slice(0,limit),has_more:rows.length>limit});
