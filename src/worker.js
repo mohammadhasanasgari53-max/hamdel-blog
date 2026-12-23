@@ -70,8 +70,14 @@ async function rateAllowed(env,key,limit=5,windowSeconds=600){
 }
 async function sendMail(env,to,subject,html){
  if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return false;
- const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.EMAIL_FROM,to:[to],subject,html})});
- return response.ok;
+ try{
+  const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.EMAIL_FROM,to:[to],subject,html})});
+  if(!response.ok)console.warn("Email provider request failed with status",response.status);
+  return response.ok;
+ }catch(error){
+  console.warn("Email provider request failed");
+  return false;
+ }
 }
 async function issueEmailToken(env,user,purpose){
  const raw=b64(crypto.getRandomValues(new Uint8Array(32))),tokenHash=await hash(raw),id=uid();
@@ -184,8 +190,8 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!email)return json({error:"ایمیل معتبر لازم است."},400);
     if(!await rateAllowed(env,"verify:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
     const target=await env.DB.prepare("SELECT id,email,email_verified FROM users WHERE email=?").bind(email).first();
-    if(target&&!target.email_verified){const token=await issueEmailToken(env,target,"verify_email"),link=url.origin+"/#verify="+encodeURIComponent(token);await sendMail(env,target.email,"تأیید ایمیل فناوری بلاگ",'<p>برای تأیید ایمیل روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
-    return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، پیوند تأیید ارسال می‌شود."});
+    if(target&&!target.email_verified){const token=await issueEmailToken(env,target,"verify_email"),link=url.origin+"/#verify="+encodeURIComponent(token),sent=await sendMail(env,target.email,"تأیید ایمیل فناوری بلاگ",'<p>برای تأیید ایمیل روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');if(!sent)await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose='verify_email'").bind(target.id).run();}
+    return json({ok:true,message:"درخواست بررسی شد. اگر حسابی با این ایمیل وجود داشته باشد و ارسال ایمیل موفق باشد، پیام مربوط ارسال می‌شود. در صورت دریافت نکردن پیام، با مدیر سایت تماس بگیر."});
    }
    if(path==="/api/auth/verify-email"&&method==="POST"){
     if(!await rateAllowed(env,"verify-complete:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),10,900))return json({error:"تعداد تلاش‌های تأیید ایمیل بیش از حد مجاز است. بعداً دوباره تلاش کن."},429);
@@ -203,8 +209,8 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!email)return json({error:"ایمیل معتبر لازم است."},400);
     if(!await rateAllowed(env,"reset:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),4))return json({error:"درخواست‌های زیادی ثبت شده است."},429);
     const target=await env.DB.prepare("SELECT id,email FROM users WHERE email=?").bind(email).first();
-    if(target){const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/#reset="+encodeURIComponent(token);await sendMail(env,target.email,"بازیابی گذرواژه فناوری بلاگ",'<p>برای تعیین گذرواژه تازه روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');}
-    return json({ok:true,message:"اگر حسابی با این ایمیل وجود داشته باشد، دستورالعمل بازیابی ارسال می‌شود."});
+    if(target){const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/#reset="+encodeURIComponent(token),sent=await sendMail(env,target.email,"بازیابی گذرواژه فناوری بلاگ",'<p>برای تعیین گذرواژه تازه روی <a href="'+link+'">این پیوند</a> بزنید. اعتبار: یک ساعت.</p>');if(!sent)await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose='reset_password'").bind(target.id).run();}
+    return json({ok:true,message:"درخواست بررسی شد. اگر حسابی با این ایمیل وجود داشته باشد و ارسال ایمیل موفق باشد، پیام مربوط ارسال می‌شود. در صورت دریافت نکردن پیام، با مدیر سایت تماس بگیر."});
    }
    if(path==="/api/auth/password-reset/complete"&&method==="POST"){
     if(!await rateAllowed(env,"reset-complete:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),10,900))return json({error:"تعداد تلاش‌های بازیابی بیش از حد مجاز است. بعداً دوباره تلاش کن."},429);
