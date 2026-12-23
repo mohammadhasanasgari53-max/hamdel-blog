@@ -5,7 +5,7 @@
 <meta name="description" content="فناوری بلاگ؛ فضایی دسترس‌پذیر برای خواندن و نوشتن">
 <meta name="theme-color" content="#2449a6">
 <title>فناوری بلاگ | Technology Blog</title>
-<link rel="stylesheet" href="/styles.css?v=20261223-5"><script src="/app.js?v=20261223-5" defer></script>
+<link rel="stylesheet" href="/styles.css?v=20261223-6"><script src="/app.js?v=20261223-6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">رفتن به محتوای اصلی</a>
@@ -38,7 +38,11 @@
 <div id="profile-panel" class="form-card hidden"><h3 data-i18n="profile">پروفایل من</h3><form id="profile-form">
 <label for="profile-display" data-i18n="display">نام نمایشی</label><input id="profile-display" required maxlength="60">
 <label for="profile-bio" data-i18n="bio">درباره من</label><textarea id="profile-bio" rows="3" maxlength="500"></textarea><button type="submit" class="primary" data-i18n="save">ذخیره</button>
-</form><button id="logout" type="button" data-i18n="logout">خروج از حساب</button></div>
+</form><button id="logout" type="button" data-i18n="logout">خروج از حساب</button>
+<form id="password-form" class="subform"><h3 data-i18n="changePassword">تغییر گذرواژه</h3><label for="current-password" data-i18n="currentPassword">گذرواژه فعلی</label><input id="current-password" type="password" autocomplete="current-password" required><label for="new-password" data-i18n="newPassword">گذرواژه جدید (حداقل ۱۲ نویسه)</label><input id="new-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><button type="submit" data-i18n="savePassword">ثبت گذرواژه جدید</button></form>
+<button id="logout-all" type="button" data-i18n="logoutAll">خروج از همه دستگاه‌ها</button>
+<form id="delete-account-form" class="subform danger"><h3 data-i18n="deleteAccount">حذف حساب کاربری</h3><p data-i18n="deleteAccountWarning">با حذف حساب، نوشته‌ها و دیدگاه‌های وابسته به آن نیز حذف می‌شوند.</p><label for="delete-password" data-i18n="currentPassword">گذرواژه فعلی</label><input id="delete-password" type="password" autocomplete="current-password" required><button type="submit" class="danger-button" data-i18n="deleteAccount">حذف حساب کاربری</button></form>
+<p id="account-security-status" class="status" role="status" aria-live="polite"></p></div>
 <p id="auth-status" class="status" role="status" aria-live="polite"></p>
 </section>
 <section id="editor" class="panel hidden" aria-labelledby="editor-title"><h2 id="editor-title" data-i18n="write">نوشتن نوشته تازه</h2>
@@ -46,10 +50,17 @@
 <label for="post-title" data-i18n="postTitle">عنوان نوشته</label><input id="post-title" maxlength="160" required>
 <label for="post-excerpt" data-i18n="excerpt">خلاصه</label><input id="post-excerpt" maxlength="300">
 <label for="post-language" data-i18n="postLanguage">زبان نوشته</label><select id="post-language"><option value="fa">فارسی</option><option value="en">English</option></select>
+<label for="post-category" data-i18n="category">دسته‌بندی</label><select id="post-category"><option value="">بدون دسته‌بندی</option></select>
+<label for="post-tags" data-i18n="tags">برچسب‌ها (با ویرگول جدا کن)</label><input id="post-tags" maxlength="300">
+<label for="post-cover" data-i18n="cover">نشانی تصویر شاخص (اختیاری)</label><input id="post-cover" type="url" maxlength="500">
 <label for="post-body" data-i18n="body">متن نوشته</label><textarea id="post-body" rows="12" minlength="20" maxlength="30000" required></textarea>
 <div class="toolbar"><button type="submit" class="primary" data-status="draft" data-i18n="saveDraft">ذخیره پیش‌نویس</button><button type="submit" class="primary" data-status="published" data-i18n="publish">انتشار نوشته</button></div>
 </form><p id="editor-status" class="status" role="status" aria-live="polite"></p></section>
 <section id="my-posts" class="panel hidden"><h2 data-i18n="myPosts">نوشته‌های من</h2><div id="my-post-list"></div></section>
+<section id="admin-setup" class="panel hidden" aria-labelledby="admin-setup-title"><h2 id="admin-setup-title" data-i18n="adminSetup">راه‌اندازی نخستین مدیر</h2><p>این بخش فقط برای اولین مدیر سایت است. کلید را در تنظیمات امن Cloudflare ثبت کن؛ آن را در مخزن قرار نده.</p><form id="admin-bootstrap-form"><label for="admin-bootstrap-key" data-i18n="adminKey">کلید راه‌اندازی مدیر</label><input id="admin-bootstrap-key" type="password" autocomplete="off" required><button type="submit">فعال‌سازی پنل مدیریت</button></form></section>
+<section id="admin-panel" class="panel hidden" aria-labelledby="admin-title"><h2 id="admin-title" data-i18n="adminPanel">پنل مدیریت</h2><p id="admin-status" class="status" role="status" aria-live="polite"></p><h3 data-i18n="stats">آمار سایت</h3><div id="admin-stats" class="stats-grid"></div>
+<h3 data-i18n="users">کاربران</h3><div id="admin-users"></div><h3 data-i18n="managePosts">مدیریت نوشته‌ها</h3><div id="admin-posts"></div><h3 data-i18n="manageComments">مدیریت دیدگاه‌ها</h3><div id="admin-comments"></div>
+<h3 data-i18n="categories">دسته‌بندی‌ها</h3><form id="category-form"><label for="category-fa" data-i18n="categoryFa">نام فارسی دسته</label><input id="category-fa" required maxlength="60"><label for="category-en" data-i18n="categoryEn">نام انگلیسی دسته</label><input id="category-en" required maxlength="60"><button type="submit" data-i18n="addCategory">افزودن دسته</button></form></section>
 <section id="posts" aria-labelledby="posts-title"><div class="section-head"><h2 id="posts-title" data-i18n="posts">نوشته‌های همدل</h2><button id="refresh" type="button" data-i18n="refresh">به‌روزرسانی</button></div>
 <form id="search-form" class="search"><label class="sr-only" for="search-query" data-i18n="searchLabel">جست‌وجوی نوشته‌ها</label><input id="search-query" type="search" placeholder="جست‌وجو در نوشته‌ها"><button type="submit" data-i18n="search">جست‌وجو</button></form>
 <p id="status" class="status" role="status" aria-live="polite">در حال دریافت نوشته‌ها...</p><div id="list" class="post-grid"></div>
