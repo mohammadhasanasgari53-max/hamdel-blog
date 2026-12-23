@@ -450,10 +450,11 @@ test("admin backup export is protected, bounded and excludes authentication secr
   const end = worker.indexOf('if(path==="/api/admin/overview"', start);
   const route = worker.slice(start, end);
   assert.match(route, /if\(!adminUser\(user\)\)/);
-  assert.match(route, /password_hash/);
-  assert.match(route, /sessions/);
-  assert.match(route, /email_tokens/);
+  assert.doesNotMatch(route, /password_hash|FROM sessions|FROM email_tokens|FROM rate_limits/);
   assert.match(route, /LIMIT 5001/);
+  assert.match(route, /post_view_totals/);
+  assert.match(route, /staff_roles/);
+  assert.match(route, /moderation_reports/);
   assert.match(route, /8\*1024\*1024/);
   assert.match(route, /content-disposition/);
   assert.match(route, /backup\.export/);
