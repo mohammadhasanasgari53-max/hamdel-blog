@@ -166,7 +166,10 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!await rateAllowed(env,"reset-complete:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),10,900))return json({error:"تعداد تلاش‌های بازیابی بیش از حد مجاز است. بعداً دوباره تلاش کن."},429);
     const d=await readBody(request),token=clean(d?.token,100),password=typeof d?.password==="string"?d.password:"";
     if(password.length<12||password.length>128)return json({error:"گذرواژه باید بین ۱۲ تا ۱۲۸ نویسه باشد."},400);
-    const tokenHash=await hash(token),now=new Date().toISOString(),nextHash=await passwordHash(password);
+    const tokenHash=await hash(token),now=new Date().toISOString();
+    const valid=await env.DB.prepare("SELECT 1 AS yes FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?").bind(tokenHash,now).first();
+    if(!valid)return json({error:"پیوند بازیابی منقضی یا نامعتبر است."},400);
+    const nextHash=await passwordHash(password);
     const results=await env.DB.batch([
      env.DB.prepare("UPDATE users SET password_hash=? WHERE id=(SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?)").bind(nextHash,tokenHash,now),
      env.DB.prepare("DELETE FROM sessions WHERE user_id=(SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose='reset_password' AND expires_at>?)").bind(tokenHash,now),
