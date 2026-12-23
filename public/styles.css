@@ -81,6 +81,7 @@ button { cursor: pointer; }
   position: sticky;
   z-index: 10;
   top: 0;
+  background: var(--surface);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(14px);
