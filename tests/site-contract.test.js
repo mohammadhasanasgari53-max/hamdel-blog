@@ -269,6 +269,6 @@ test("HSTS is enabled without applying it to every subdomain", () => {
 });
 
 test("frontend cache version reflects final API validation changes", () => {
-  assert.match(html, /styles\\.css\\?v=20261223-13/);
-  assert.match(html, /app\\.js\\?v=20261223-13/);
+  assert.ok(html.includes("styles.css?v=20261223-13"));
+  assert.ok(html.includes("app.js?v=20261223-13"));
 });
