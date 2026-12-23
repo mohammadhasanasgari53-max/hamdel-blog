@@ -295,8 +295,12 @@ test("public legal pages exist in Persian and English and are linked from the fo
   assert.ok(terms.includes('id="en-terms"'));
 });
 
-test("legal pages disclose operator-contact placeholders and actual data practices", () => {
-  assert.ok(privacy.includes("[real contact email]"));
+test("legal pages disclose the verified site operator, privacy contact, and actual data practices", () => {
+  assert.ok(privacy.includes("محمد حسن عسگری جمکرانی"));
+  assert.ok(privacy.includes("mohammadhasanasgari53@gmail.com"));
+  assert.ok(privacy.includes("Mohammad Hasan Asgari Jamkarani"));
+  assert.ok(!privacy.includes("[real contact email]"));
+  assert.ok(!privacy.includes("[نام مسئول سایت]"));
   assert.ok(privacy.includes("Cloudflare Workers and D1"));
   assert.ok(privacy.includes("up to 14 days"));
   assert.ok(terms.includes("parent or guardian"));
