@@ -204,6 +204,12 @@
       <section class="admin-section" aria-labelledby="admin-posts-title"><h3 id="admin-posts-title" data-i18n="managePosts">مدیریت نوشته‌ها</h3><div id="admin-posts"></div></section>
       <section class="admin-section" aria-labelledby="admin-comments-title"><h3 id="admin-comments-title" data-i18n="manageComments">مدیریت دیدگاه‌ها</h3><div id="admin-comments"></div></section>
       <section class="admin-section" aria-labelledby="admin-reports-title"><h3 id="admin-reports-title" data-i18n="userReports">رسیدگی به گزارش‌ها</h3><div id="admin-reports"></div></section>
+      <section class="admin-section" aria-labelledby="admin-backup-title">
+        <h3 id="admin-backup-title" data-i18n="backupTitle">نسخه پشتیبان داده‌ها</h3>
+        <p class="section-description" data-i18n="backupDescription">خروجی JSON از نوشته‌ها، دیدگاه‌ها، کاربران و داده‌های محتوایی. این فایل شامل ایمیل کاربران است؛ آن را محرمانه نگه دار.</p>
+        <p class="status" data-i18n="backupLimit">گذرواژه‌ها، نشست‌ها و توکن‌های امنیتی در فایل قرار نمی‌گیرند. این خروجی جایگزین نسخه کامل D1 و ابزار بازیابی یک‌کلیکی نیست.</p>
+        <a id="admin-backup-download" class="button button-outline" href="/api/admin/backup" data-i18n="backupDownload">دریافت نسخه پشتیبان JSON</a>
+      </section>
       <section class="admin-section" aria-labelledby="admin-audit-title"><h3 id="admin-audit-title">گزارش فعالیت مدیران / Administrator audit log</h3><div id="admin-audit" aria-live="polite"></div></section>
       <section class="admin-section" aria-labelledby="admin-categories-title"><h3 id="admin-categories-title" data-i18n="categories">مدیریت دسته‌بندی‌ها</h3><div id="admin-categories"></div>
         <form id="category-form" class="form-card"><label for="category-fa" data-i18n="categoryFa">نام فارسی دسته</label><input id="category-fa" required maxlength="60"><label for="category-en" data-i18n="categoryEn">نام انگلیسی دسته</label><input id="category-en" required maxlength="60"><button type="submit" class="button button-primary" data-i18n="addCategory">افزودن دسته</button></form>
