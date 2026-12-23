@@ -223,3 +223,14 @@ test("sensitive one-time actions are rate limited", () => {
   assert.match(worker, /rateAllowed\(env,"verify-complete:/);
   assert.match(worker, /rateAllowed\(env,"admin-bootstrap:/);
 });
+
+
+test("new email tokens replace previous tokens atomically per account and purpose", () => {
+  assert.match(worker, /await env\.DB\.batch\(\[\s*env\.DB\.prepare\("DELETE FROM email_tokens WHERE user_id=\? AND purpose=\?"\)/);
+  assert.match(worker, /INSERT INTO email_tokens\(id,user_id,token_hash,purpose,expires_at\)/);
+});
+
+test("email links remain usable when the browser changes the hash without reloading", () => {
+  assert.match(js, /window\.addEventListener\("hashchange",\(\)=>\{const params=new URLSearchParams\(location\.hash\.slice\(1\)\)/);
+  assert.match(js, /reset-complete-form"\)\.classList\.remove\("hidden"\)/);
+});
