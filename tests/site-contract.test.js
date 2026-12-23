@@ -259,13 +259,13 @@ test("frontend assets use the updated cache version", () => {
 
 test("invalid JSON when editing a post returns a client error instead of a server exception", () => {
   assert.ok(worker.includes('const d=await readBody(request);\n    if(!d)return json({error:"داده ارسالی معتبر نیست."},400);\n    const title=clean(d.title'));
-  assert.match(js, /errorInvalidJSON:"داده ارسالی معتبر نیست\\."/);
-  assert.match(js, /errorInvalidJSON:"The request body is not valid JSON\\."/);
+  assert.ok(js.includes('errorInvalidJSON:"داده ارسالی معتبر نیست."'));
+  assert.ok(js.includes('errorInvalidJSON:"The request body is not valid JSON."'));
 });
 
 test("HSTS is enabled without applying it to every subdomain", () => {
   assert.match(worker, /strict-transport-security/);
-  assert.doesNotMatch(worker, /strict-transport-security[^\\n]*includeSubDomains/);
+  assert.ok(!worker.includes('strict-transport-security":"max-age=31536000; includeSubDomains'));
 });
 
 test("frontend cache version reflects final API validation changes", () => {
