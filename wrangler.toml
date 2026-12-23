@@ -1,4 +1,4 @@
-name = "hamdel-blog"
+name = "fanavari-blog"
 main = "src/worker.js"
 compatibility_date = "2026-12-23"
 workers_dev = true
