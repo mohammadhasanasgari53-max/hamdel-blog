@@ -495,20 +495,20 @@ test("screen-reader users receive focus at the heading after in-app navigation",
 
 
 test("Persian and English dictionaries stay in sync and every static translation key exists", () => {
-  const match = js.match(/const words=\\{\\s*fa:\\{([\\s\\S]*?)\\},\\s*en:\\{([\\s\\S]*?)\\}\\};/);
+  const match = js.match(/const words=\{\s*fa:\{([\s\S]*?)\},\s*en:\{([\s\S]*?)\}\};/);
   assert.ok(match, "translation dictionaries should be discoverable");
-  const keys = (block) => [...block.matchAll(/(?:^|,)([A-Za-z_$][\\w$]*):/g)].map((item) => item[1]).sort();
+  const keys = (block) => [...block.matchAll(/(?:^|,)([A-Za-z_$][\w$]*):/g)].map((item) => item[1]).sort();
   assert.deepEqual(keys(match[1]), keys(match[2]), "Persian and English translation keys must match");
   const available = new Set(keys(match[1]));
   const referenced = [...html.matchAll(/data-i18n(?:-(?:aria|placeholder|title|content))?="([^"]+)"/g)].map((item) => item[1]);
   assert.deepEqual([...new Set(referenced.filter((key) => !available.has(key)))], [], "HTML translation references must exist in both dictionaries");
-  assert.match(js, /document\\.documentElement\\.lang=lang/);
-  assert.match(js, /document\\.documentElement\\.dir=lang===\\"fa\\"\?\\"rtl\\":\\"ltr\\"/);
-  assert.match(js, /meta\\[data-i18n-content\\]/);
+  assert.match(js, /document\.documentElement\.lang=lang/);
+  assert.match(js, /document\.documentElement\.dir=lang===\"fa\"\?\"rtl\":\"ltr\"/);
+  assert.match(js, /meta\[data-i18n-content\]/);
 });
 
 test("mobile reading layout uses one post column and comfortable touch target heights", () => {
-  assert.match(css, /@media \\(max-width: 760px\\)\\s*\\{[\\s\\S]*?\\.post-grid\\s*\\{\\s*grid-template-columns: minmax\\(0, 1fr\\)/);
-  assert.match(css, /\\.category-filter\\s*\\{\\s*min-height: 2\\.75rem/);
-  assert.match(css, /\\.header-actions \\.button\\s*\\{\\s*min-height: 2\\.75rem/);
+  assert.match(css, /@media \(max-width: 760px\)\s*\{[\s\S]*?\.post-grid\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.category-filter\s*\{\s*min-height: 2\.75rem/);
+  assert.match(css, /\.header-actions \.button\s*\{\s*min-height: 2\.75rem/);
 });
