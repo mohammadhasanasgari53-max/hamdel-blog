@@ -7,15 +7,15 @@ const hash=async s=>b64(await crypto.subtle.digest("SHA-256",new TextEncoder().e
 const passwordHash=async password=>{
  const salt=crypto.getRandomValues(new Uint8Array(16));
  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
- const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:150000,hash:"SHA-256"},key,256);
- return "pbkdf2$150000$"+b64(salt)+"$"+b64(bits);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},key,256);
+ return "pbkdf2$100000$"+b64(salt)+"$"+b64(bits);
 };
 const verifyPassword=async(password,stored)=>{
  try{
   const [kind,rounds,salt,digest]=stored.split("$");
-  if(kind!=="pbkdf2"||Number(rounds)!==150000)return false;
+  if(kind!=="pbkdf2"||Number(rounds)!==100000)return false;
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
-  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(salt),iterations:150000,hash:"SHA-256"},key,256);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(salt),iterations:100000,hash:"SHA-256"},key,256);
   const a=unb64(digest),b=new Uint8Array(bits);
   return a.length===b.length&&a.every((v,i)=>v===b[i]);
  }catch{return false}
