@@ -165,3 +165,31 @@ test("hero topic labels use valid translated elements", () => {
     assert.match(html, new RegExp('<span data-i18n="' + key + '">'));
   }
 });
+
+
+test("worker strengthens password hashing while retaining legacy login compatibility", () => {
+  assert.match(worker, /PASSWORD_ITERATIONS=600000/);
+  assert.match(worker, /\[100000,PASSWORD_ITERATIONS\]/);
+  assert.match(worker, /pbkdf2\$100000\$/);
+});
+
+test("worker applies rate limits to comments and public reports", () => {
+  assert.match(worker, /rateAllowed\(env,"comment:/);
+  assert.match(worker, /rateAllowed\(env,"report:/);
+});
+
+test("scheduled maintenance removes only expired temporary records", () => {
+  assert.match(worker, /DELETE FROM sessions WHERE expires_at<=\?/);
+  assert.match(worker, /DELETE FROM email_tokens WHERE expires_at<=\?/);
+  assert.match(worker, /DELETE FROM rate_limits WHERE window_started<\?/);
+});
+
+test("security headers include HSTS and internal registration stages are not exposed", () => {
+  assert.match(worker, /strict-transport-security/);
+  assert.doesNotMatch(worker, /مرحله تشخیصی/);
+});
+
+test("successful account and comment messages are localized in both languages", () => {
+  assert.match(js, /say\("recovery-status",localizedError\(d\.message\)\)/);
+  assert.match(js, /say\("comment-status",localizedError\(d\.message\)\)/);
+});
