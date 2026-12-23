@@ -42,21 +42,28 @@ async function createSession(userId,env){
 }
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
+ let stage="request";
  try{
   if(path==="/api/health"&&method==="GET")return json({ok:true,service:"Hamdel Blog API",version:"1.1.0"});
   if(path.startsWith("/api/")){
    if(!env.DB)return json({error:"Database is not configured"},503);
    if(["POST","PUT","PATCH","DELETE"].includes(method)&&!requireOrigin(request,url))return json({error:"Invalid request origin"},403);
    if(path==="/api/auth/register"&&method==="POST"){
+    stage="register:read-body";
     const d=await readBody(request);if(!d)return json({error:"Invalid JSON"},400);
     const username=clean(d.username,30).toLowerCase(),display=clean(d.display_name,60),email=clean(d.email,190).toLowerCase(),password=typeof d.password==="string"?d.password:"";
     if(!/^[a-z0-9_]{3,30}$/.test(username))return json({error:"نام کاربری باید ۳ تا ۳۰ حرف انگلیسی، عدد یا زیرخط باشد."},400);
     if(!display||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>128)return json({error:"نام نمایشی، ایمیل معتبر و گذرواژه ۱۲ تا ۱۲۸ کاراکتری لازم است."},400);
+    stage="register:check-duplicate";
     const exists=await env.DB.prepare("SELECT id FROM users WHERE username=? OR email=?").bind(username,email).first();
     if(exists)return json({error:"این نام کاربری یا ایمیل قبلاً ثبت شده است."},409);
+    stage="register:password-hash";
     const id=uid(),pw=await passwordHash(password);
+    stage="register:insert-user";
     await env.DB.prepare("INSERT INTO users(id,username,display_name,email,password_hash) VALUES(?,?,?,?,?)").bind(id,username,display,email,pw).run();
+    stage="register:create-session";
     const token=await createSession(id,env);
+    stage="register:complete";
     return json({user:{id,username,display_name:display,bio:"",role:"author"}},201,{"set-cookie":sessionCookie(token,1209600)});
    }
    if(path==="/api/auth/login"&&method==="POST"){
@@ -142,5 +149,5 @@ export default {async fetch(request,env){
    return json({error:"Not found"},404);
   }
   return env.ASSETS?env.ASSETS.fetch(request):new Response("Assets unavailable",{status:503});
- }catch(e){const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,message:e?.message,stack:e?.stack});return json({error:"خطای داخلی سرویس. دوباره تلاش کن.",reference},500);}
+ }catch(e){const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,stage,message:e?.message,stack:e?.stack});return json({error:"خطای داخلی سرویس. دوباره تلاش کن.",reference},500);}
 }};
