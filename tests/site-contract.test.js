@@ -79,3 +79,34 @@ test("publishing interface exposes a scheduled date and user engagement controls
   assert.match(js, /scheduled_at/);
   assert.match(js, /loadBookmarks/);
 });
+
+test("email security migration adds one-time token storage", () => {
+  const migration = read("../migrations/0005_email_security.sql");
+  assert.match(migration, /email_verified/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS email_tokens/);
+  assert.match(migration, /reset_password/);
+});
+
+test("email verification, recovery and rate limiting are implemented server-side", () => {
+  for (const route of ["/api/auth/verify-email/request", "/api/auth/verify-email", "/api/auth/password-reset/request", "/api/auth/password-reset/complete"]) {
+    assert.ok(worker.includes(route), route + " missing");
+  }
+  assert.match(worker, /async function rateAllowed/);
+  assert.match(worker, /RESEND_API_KEY/);
+  assert.match(worker, /email_verified=1/);
+});
+
+test("accessible editor provides safe rich text, preview and local recovery", () => {
+  assert.match(html, /editor-toolbar/);
+  assert.match(html, /id="post-preview"/);
+  assert.match(js, /function richBlocks/);
+  assert.match(js, /restoreEditorDraft/);
+  assert.match(js, /localStorage\.setItem\(draftKey/);
+});
+
+test("notifications and threaded replies are wired", () => {
+  assert.match(html, /id="notification-list"/);
+  assert.match(js, /loadNotifications/);
+  assert.match(js, /parent_id:replyToCommentId/);
+  assert.match(worker, /parent_id\) VALUES/);
+});
