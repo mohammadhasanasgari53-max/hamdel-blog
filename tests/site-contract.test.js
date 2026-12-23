@@ -110,3 +110,27 @@ test("notifications and threaded replies are wired", () => {
   assert.match(js, /parent_id:replyToCommentId/);
   assert.match(worker, /parent_id\) VALUES/);
 });
+
+
+test("signed-in account exposes a focused workspace launcher instead of every workspace at once", () => {
+  for (const id of ["open-editor", "open-my-posts", "open-admin", "open-admin-setup"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(js, /function hideWorkspaces/);
+  assert.match(js, /function showWorkspace/);
+  assert.match(js, /document\.querySelectorAll\("\.workspace-back"\)/);
+});
+
+test("English and Persian interface labels cover the new workspace controls", () => {
+  for (const key of ["accountOpen", "openEditor", "openMyPosts", "backToAccount", "recoveryHeading", "scheduleLabel", "previewPost", "userReports", "reply"]) {
+    assert.ok(js.includes(key + ":"), key + " translation is missing");
+  }
+  assert.match(js, /data-i18n-aria/);
+  assert.match(js, /aria-current/);
+});
+
+test("responsive workspace controls and forced-colors accessibility styles exist", () => {
+  assert.match(css, /\.workspace-launchers/);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)/);
+  assert.match(css, /@media\s*\(max-width:\s*600px\)/);
+});
