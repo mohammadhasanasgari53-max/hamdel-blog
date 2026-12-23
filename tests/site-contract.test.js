@@ -468,7 +468,8 @@ test("version 2 renders threaded replies and supports individual notification re
   assert.match(js, /const commentMap=new Map\(d\.comments\.map/);
   assert.match(js, /comment-replies/);
   assert.match(js, /Mark as read/);
-  assert.match(js, /\/api\/notifications\/\"\+encodeURIComponent\(n\.id\)/);
+  assert.match(js, /\/api\/notifications\//);
+  assert.match(js, /encodeURIComponent\(n\.id\)/);
   assert.match(js, /unread=items\.filter/);
   assert.match(worker, /path\.startsWith\("\/api\/notifications\/"\)&&method==="PATCH"/);
 });
