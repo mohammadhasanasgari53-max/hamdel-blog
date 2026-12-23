@@ -187,3 +187,11 @@ test("successful account and comment messages are localized in both languages", 
   assert.match(js, /say\("recovery-status",localizedError\(d\.message\)\)/);
   assert.match(js, /say\("comment-status",localizedError\(d\.message\)\)/);
 });
+
+
+test("comment and report rate-limit messages have English translations", () => {
+  assert.match(js, /errorTooManyComments:"You have submitted too many comments/);
+  assert.match(js, /errorTooManyReports:"You have submitted too many reports/);
+  assert.match(js, /تعداد دیدگاه‌های ارسالی بیش از حد مجاز است[^"]*":"errorTooManyComments"/);
+  assert.match(js, /تعداد گزارش‌های ارسالی بیش از حد مجاز است[^"]*":"errorTooManyReports"/);
+});
