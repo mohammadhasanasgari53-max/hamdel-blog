@@ -56,7 +56,7 @@ async function createSession(userId,env){
  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await hash(token),userId,expires).run();
  return token;
 }
-export default {async fetch(request,env){
+export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=new Date().toISOString();await env.DB.prepare("UPDATE posts SET status='published',published_at=COALESCE(published_at,?),updated_at=? WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=?").bind(now,now,now).run();},async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  let stage="request";
  try{
@@ -334,9 +334,11 @@ export default {async fetch(request,env){
     if(!user)return json({error:"برای نوشتن وارد حساب شو."},401);
     const d=await readBody(request),title=clean(d?.title,160),body=clean(d?.body,30000),excerpt=clean(d?.excerpt,300);
     if(title.length<3||body.length<20)return json({error:"عنوان حداقل ۳ و متن نوشته حداقل ۲۰ نویسه باشد."},400);
-    const status=d.status==="published"?"published":"draft",id=uid();
+    const scheduledAt=typeof d.scheduled_at==="string"&&Number.isFinite(Date.parse(d.scheduled_at))&&Date.parse(d.scheduled_at)>Date.now()?new Date(d.scheduled_at).toISOString():null;
+    const status=d.status==="published"&&!scheduledAt?"published":"draft",id=uid();
     let slug=slugify(title)+"-"+id.slice(0,8);
-    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at,cover_url) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500)).run();
+    const readingMinutes=Math.max(1,Math.ceil(body.trim().split(" ").length/220));
+    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at,cover_url,scheduled_at,reading_minutes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500),scheduledAt,readingMinutes).run();
     if(d.category_id||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true,post:{id,title,slug,status}},201);
    }
@@ -349,7 +351,9 @@ export default {async fetch(request,env){
     if(method==="DELETE"){await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();return json({ok:true});}
     const d=await readBody(request),title=clean(d?.title,160),body=clean(d?.body,30000),excerpt=clean(d?.excerpt,300),status=d.status==="published"?"published":"draft";
     if(title.length<3||body.length<20)return json({error:"عنوان یا متن نوشته کوتاه است."},400);
-    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",status,new Date().toISOString(),status==="published"?(post.published_at||new Date().toISOString()):null,clean(d.cover_url,500),id).run();
+    const scheduledAt=typeof d.scheduled_at==="string"&&Number.isFinite(Date.parse(d.scheduled_at))&&Date.parse(d.scheduled_at)>Date.now()?new Date(d.scheduled_at).toISOString():null;
+    const nextStatus=status==="published"&&!scheduledAt?"published":"draft";
+    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=?,scheduled_at=?,reading_minutes=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",nextStatus,new Date().toISOString(),nextStatus==="published"?(post.published_at||new Date().toISOString()):null,clean(d.cover_url,500),scheduledAt,Math.max(1,Math.ceil(body.trim().split(" ").length/220)),id).run();
     if(d.category_id!==undefined||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true});
    }
