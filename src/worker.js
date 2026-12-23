@@ -277,7 +277,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path.startsWith("/api/posts/")&&path.endsWith("/bookmark")&&method==="POST"){
     if(!user)return json({error:"برای ذخیره نوشته وارد حساب شو."},401);
-    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
+    const slug=decodeURIComponent(path.slice(11,-9)),post=await env.DB.prepare("SELECT id,author_id FROM posts WHERE slug=? AND status='published'").bind(slug).first();
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     const old=await env.DB.prepare("SELECT 1 AS yes FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).first();
     if(old)await env.DB.prepare("DELETE FROM bookmarks WHERE user_id=? AND post_id=?").bind(user.id,post.id).run();
