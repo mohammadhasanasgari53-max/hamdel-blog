@@ -87,7 +87,21 @@ $("open-editor").addEventListener("click",()=>showWorkspace("editor"));$("open-m
 $("refresh").addEventListener("click",()=>loadPosts($("search-query").value.trim()));
 $("profile-nav").addEventListener("click",e=>{e.preventDefault();showAccount()});
 document.querySelectorAll(".main-nav a").forEach(a=>a.addEventListener("click",()=>{const href=a.getAttribute("href");if(!["#home","#posts","#search"].includes(href))return;const home=href==="#home";$("account").classList.add("hidden");$("about").classList.add("hidden");$("home").classList.toggle("hidden",!home);$("posts").classList.remove("hidden");allPostsView=!home;postsPageSize=home?6:12;$("posts-title").textContent=home?(lang==="fa"?"مطالب اخیر":"Recent posts"):(lang==="fa"?"همه نوشته‌ها":"All posts");setNavCurrent(href);$("search-form").classList.toggle("hidden",home);$("filter-heading").classList.toggle("hidden",home);$("category-filters").classList.toggle("hidden",home);loadPosts(home?"":$("search-query").value.trim());}));
-document.querySelector(".profile-about-link").addEventListener("click",()=>{$("account").classList.add("hidden");$("home").classList.add("hidden");$("posts").classList.add("hidden");$("about").classList.remove("hidden")});$("search-form").addEventListener("submit",e=>{e.preventDefault();loadPosts($("search-query").value.trim())});$("load-more").addEventListener("click",()=>loadPosts($("search-query").value.trim(),false));
+document.querySelector(".profile-about-link").addEventListener("click",()=>{$("account").classList.add("hidden");$("home").classList.add("hidden");$("posts").classList.add("hidden");$("about").classList.remove("hidden")});let suggestionTimer=0,suggestionRequest=0;
+$("search-query").addEventListener("input",()=>{
+ clearTimeout(suggestionTimer);
+ const query=$("search-query").value.trim(),request=++suggestionRequest;
+ if(query.length<2){$("search-suggestions").replaceChildren();return;}
+ suggestionTimer=setTimeout(async()=>{
+  try{
+   const data=await api("/api/search/suggestions?q="+encodeURIComponent(query));
+   if(request!==suggestionRequest||query!==$("search-query").value.trim())return;
+   const list=$("search-suggestions");list.replaceChildren();
+   for(const item of data.suggestions||[]){const option=document.createElement("option");option.value=item.title;list.append(option);}
+  }catch{}
+ },280);
+});
+$("search-form").addEventListener("submit",e=>{e.preventDefault();loadPosts($("search-query").value.trim())});$("load-more").addEventListener("click",()=>loadPosts($("search-query").value.trim(),false));
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();try{const d=await api("/api/auth/login",{method:"POST",body:JSON.stringify({identity:$("login-identity").value,password:$("login-password").value})});currentUser=d.user;updateAccount();restoreEditorDraft();say("auth-status",t("loginSuccess"))}catch(x){say("auth-status",x.message)}});
 $("reg-password-toggle").addEventListener("click",()=>{const input=$("reg-password");input.type=input.type==="password"?"text":"password";syncRegistrationPasswordToggle()});
 $("register-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;const active=document.activeElement;if(active&&form.contains(active)&&typeof active.blur==="function")active.blur();if(!form.checkValidity()){const invalid=form.querySelector(":invalid");const label=invalid?.labels?.[0]?.textContent?.trim()||invalid?.name||"";say("auth-status",t("registrationValidation")+label);return;}try{const f=new FormData(form),d=await api("/api/auth/register",{method:"POST",body:JSON.stringify(Object.fromEntries(f))});currentUser=d.user;updateAccount();restoreEditorDraft();say("auth-status",t("registerSuccess"))}catch(x){say("auth-status",x.message)}});
