@@ -477,3 +477,5 @@ main { width: min(1080px, calc(100% - 2.5rem)); }
 .search-anchor{position:absolute;top:-6rem;scroll-margin-top:6rem}
 #home{scroll-margin-top:5.5rem}#posts,#account,#about{scroll-margin-top:5.5rem}
 @media(max-width:760px){.main-nav{display:flex;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;grid-column:1/-1}.main-nav a{flex:0 0 auto}.header-actions{grid-column:1/-1}}
+
+.editor-toolbar{display:flex;flex-wrap:wrap;gap:.45rem;margin:.25rem 0}.editor-toolbar button{min-width:2.8rem;min-height:2.7rem;padding:.45rem .7rem;border:1px solid var(--border);border-radius:.55rem;background:var(--surface-soft);color:var(--text);font:inherit;font-weight:700}.editor-toolbar button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.rich-body{line-height:2;overflow-wrap:anywhere}.rich-body p{white-space:pre-wrap;margin:.55rem 0}.rich-body h2,.rich-body h3,.rich-body h4{margin:1rem 0 .45rem}.rich-body a{text-decoration:underline;text-underline-offset:.2em}.rich-body code{padding:.1rem .35rem;border-radius:.3rem;background:var(--surface-soft);direction:ltr;unicode-bidi:plaintext}
