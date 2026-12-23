@@ -70,9 +70,11 @@ async function sendMail(env,to,subject,html){
 }
 async function issueEmailToken(env,user,purpose){
  const raw=b64(crypto.getRandomValues(new Uint8Array(32))),tokenHash=await hash(raw),id=uid();
- await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose=?").bind(user.id,purpose).run();
  const expires=new Date(Date.now()+3600000).toISOString();
- await env.DB.prepare("INSERT INTO email_tokens(id,user_id,token_hash,purpose,expires_at) VALUES(?,?,?,?,?)").bind(id,user.id,tokenHash,purpose,expires).run();
+ await env.DB.batch([
+  env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose=?").bind(user.id,purpose),
+  env.DB.prepare("INSERT INTO email_tokens(id,user_id,token_hash,purpose,expires_at) VALUES(?,?,?,?,?)").bind(id,user.id,tokenHash,purpose,expires)
+ ]);
  return raw;
 }
 
