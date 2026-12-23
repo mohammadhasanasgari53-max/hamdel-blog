@@ -1,4 +1,4 @@
-const securityHeaders={"x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","cross-origin-opener-policy":"same-origin","strict-transport-security":"max-age=31536000; includeSubDomains"};
+const securityHeaders={"x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","cross-origin-opener-policy":"same-origin","strict-transport-security":"max-age=31536000"};
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...securityHeaders,...headers}});
 const cookieName="__Host-hb_session";
 const uid=()=>crypto.randomUUID();
@@ -432,7 +432,9 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!post)return json({error:"نوشته پیدا نشد."},404);
     if(post.author_id!==user.id&&user.role!=="admin")return json({error:"اجازه انجام این کار را نداری."},403);
     if(method==="DELETE"){await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();return json({ok:true});}
-    const d=await readBody(request),title=clean(d?.title,160),body=clean(d?.body,30000),excerpt=clean(d?.excerpt,300),status=d.status==="published"?"published":"draft";
+    const d=await readBody(request);
+    if(!d)return json({error:"داده ارسالی معتبر نیست."},400);
+    const title=clean(d.title,160),body=clean(d.body,30000),excerpt=clean(d.excerpt,300),status=d.status==="published"?"published":"draft";
     if(title.length<3||body.length<20)return json({error:"عنوان یا متن نوشته کوتاه است."},400);
     const scheduledAt=typeof d.scheduled_at==="string"&&Number.isFinite(Date.parse(d.scheduled_at))&&Date.parse(d.scheduled_at)>Date.now()?new Date(d.scheduled_at).toISOString():null;
     const nextStatus=status==="published"&&!scheduledAt?"published":"draft";
