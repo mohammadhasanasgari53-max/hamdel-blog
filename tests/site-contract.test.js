@@ -195,3 +195,31 @@ test("comment and report rate-limit messages have English translations", () => {
   assert.match(js, /تعداد دیدگاه‌های ارسالی بیش از حد مجاز است[^"]*":"errorTooManyComments"/);
   assert.match(js, /تعداد گزارش‌های ارسالی بیش از حد مجاز است[^"]*":"errorTooManyReports"/);
 });
+
+
+test("JSON request bodies have a bounded size and oversized input receives HTTP 413", () => {
+  assert.match(worker, /MAX_JSON_BODY_BYTES=262144/);
+  assert.match(worker, /request_body_too_large/);
+  assert.match(worker, /},413\\)/);
+});
+
+test("email verification and password reset use private fragments, not query strings", () => {
+  assert.match(worker, /\\/#verify=/);
+  assert.match(worker, /\\/#reset=/);
+  assert.doesNotMatch(worker, /\\/?verify=/);
+  assert.doesNotMatch(worker, /\\/?reset=/);
+  assert.match(js, /new URLSearchParams\\(location\\.hash\\.slice\\(1\\)\\)/);
+});
+
+test("email verification and password reset tokens are consumed atomically", () => {
+  assert.match(worker, /UPDATE users SET email_verified=1 WHERE id=\\(SELECT user_id FROM email_tokens/);
+  assert.match(worker, /DELETE FROM email_tokens WHERE token_hash=\\? AND purpose='verify_email'/);
+  assert.match(worker, /UPDATE users SET password_hash=\\? WHERE id=\\(SELECT user_id FROM email_tokens/);
+  assert.match(worker, /DELETE FROM sessions WHERE user_id=\\(SELECT user_id FROM email_tokens/);
+});
+
+test("sensitive one-time actions are rate limited", () => {
+  assert.match(worker, /rateAllowed\\(env,"reset-complete:/);
+  assert.match(worker, /rateAllowed\\(env,"verify-complete:/);
+  assert.match(worker, /rateAllowed\\(env,"admin-bootstrap:/);
+});
