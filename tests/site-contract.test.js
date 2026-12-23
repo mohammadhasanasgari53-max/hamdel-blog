@@ -432,3 +432,13 @@ test("Persian search suggestions are public, bounded and only include published 
   assert.ok(js.includes("suggestionTimer"));
   assert.ok(js.includes("/api/search/suggestions?q="));
 });
+
+ 
+test("Persian and Arabic search normalization is consistent between query and stored text", () => {
+  assert.match(worker, /SEARCH_CHAR_REPLACEMENTS/);
+  assert.match(worker, /\["ئ","ی"\]/);
+  assert.match(worker, /\["‌"," "\]/);
+  assert.match(worker, /\["َ",""\]/);
+  assert.match(worker, /SEARCH_CHAR_REPLACEMENTS\.reduce/);
+  assert.match(worker, /replace\(\/ئ\/g,"ی"\)/);
+});
