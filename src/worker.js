@@ -90,7 +90,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
  let stage="request";
  try{
   if(path==="/robots.txt"&&method==="GET"){
-   return new Response("User-agent: *\\nAllow: /\\nDisallow: /api/\\nSitemap: "+url.origin+"/sitemap.xml\\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600",...securityHeaders}});
+   return new Response(["User-agent: *","Allow: /","Disallow: /api/","Sitemap: "+url.origin+"/sitemap.xml",""].join("\n"),{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600",...securityHeaders}});
   }
   if(path==="/sitemap.xml"&&method==="GET"){
    if(!env.DB)return new Response("Sitemap temporarily unavailable",{status:503,headers:securityHeaders});
@@ -100,7 +100,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    const xml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+escapeXml(url.origin+'/')+'</loc></url>'+entries+'</urlset>';
    return new Response(xml,{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=300",...securityHeaders}});
   }
-  const seoPostMatch=path.match(/^\\/post\\/([^/]+)\\/?$/);
+  const seoPostMatch=path.match(/^\/post\/([^/]+)\/?$/);
   if(seoPostMatch&&method==="GET"){
    if(!env.DB||!env.ASSETS)return new Response("Page unavailable",{status:503,headers:securityHeaders});
    const slug=decodeURIComponent(seoPostMatch[1]);
@@ -110,10 +110,10 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    if(!asset.ok)return asset;
    const esc=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
    const title=esc(post.title+" | فناوری بلاگ");
-   const description=esc((post.excerpt||post.body||"").replace(/\\s+/g," ").slice(0,200));
+   const description=esc((post.excerpt||post.body||"").replace(/\s+/g," ").slice(0,200));
    const canonical=url.origin+"/post/"+encodeURIComponent(slug);
    let html=await asset.text();
-   html=html.replace(/<title>[\\s\\S]*?<\\/title>/i,"<title>"+title+"</title>");
+   html=html.replace(/<title>[\s\S]*?<\/title>/i,"<title>"+title+"</title>");
    html=html.replace(/<meta name="description"[^>]*>/i,'<meta name="description" content="'+description+'">');
    html=html.replace(/<meta property="og:title"[^>]*>/i,'<meta property="og:title" content="'+title+'">');
    html=html.replace(/<meta property="og:description"[^>]*>/i,'<meta property="og:description" content="'+description+'">');
