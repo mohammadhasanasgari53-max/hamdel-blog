@@ -220,6 +220,11 @@ export default {async fetch(request,env){
     const r=await env.DB.prepare("SELECT id,name_fa,name_en,slug FROM categories ORDER BY name_fa").all();
     return json({categories:r.results||[]});
    }
+   if(path==="/api/admin/categories"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT id,name_fa,name_en,slug FROM categories ORDER BY name_fa").all();
+    return json({categories:r.results||[]});
+   }
    if(path==="/api/admin/categories"&&method==="POST"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     const d=await readBody(request),fa=clean(d?.name_fa,60),en=clean(d?.name_en,60);
@@ -254,7 +259,7 @@ export default {async fetch(request,env){
     if(title.length<3||body.length<20)return json({error:"عنوان حداقل ۳ و متن نوشته حداقل ۲۰ نویسه باشد."},400);
     const status=d.status==="published"?"published":"draft",id=uid();
     let slug=slugify(title)+"-"+id.slice(0,8);
-    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null).run();
+    await env.DB.prepare("undefined").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500)).run();
     if(d.category_id||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true,post:{id,title,slug,status}},201);
    }
@@ -267,7 +272,7 @@ export default {async fetch(request,env){
     if(method==="DELETE"){await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();return json({ok:true});}
     const d=await readBody(request),title=clean(d?.title,160),body=clean(d?.body,30000),excerpt=clean(d?.excerpt,300),status=d.status==="published"?"published":"draft";
     if(title.length<3||body.length<20)return json({error:"عنوان یا متن نوشته کوتاه است."},400);
-    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",status,new Date().toISOString(),status==="published"?(post.published_at||new Date().toISOString()):null,id).run();
+    await env.DB.prepare("UPDATE posts SET title=?,excerpt=?,body=?,language=?,status=?,updated_at=?,published_at=?,cover_url=? WHERE id=?").bind(title,excerpt,body,d.language==="en"?"en":"fa",status,new Date().toISOString(),status==="published"?(post.published_at||new Date().toISOString()):null,clean(d.cover_url,500),id).run();
     if(d.category_id!==undefined||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true});
    }
@@ -291,7 +296,10 @@ export default {async fetch(request,env){
    }
    if(path==="/api/my/posts"&&method==="GET"){
     if(!user)return json({error:"وارد حساب شو."},401);
-    const r=await env.DB.prepare("SELECT id,title,slug,excerpt,body,language,status,updated_at FROM posts WHERE author_id=? ORDER BY updated_at DESC LIMIT 100").bind(user.id).all();
+    const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.excerpt,p.body,p.language,p.status,p.updated_at,p.cover_url,
+ (SELECT pc.category_id FROM post_categories pc WHERE pc.post_id=p.id LIMIT 1) AS category_id,
+ (SELECT json_group_array(t.name) FROM post_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.post_id=p.id) AS tags_json
+ FROM posts p WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 100").bind(user.id).all();
     return json({posts:r.results||[]});
    }
    return json({error:"Not found"},404);
