@@ -259,7 +259,7 @@ export default {async fetch(request,env){
     if(title.length<3||body.length<20)return json({error:"عنوان حداقل ۳ و متن نوشته حداقل ۲۰ نویسه باشد."},400);
     const status=d.status==="published"?"published":"draft",id=uid();
     let slug=slugify(title)+"-"+id.slice(0,8);
-    await env.DB.prepare("undefined").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500)).run();
+    await env.DB.prepare("INSERT INTO posts(id,author_id,title,slug,excerpt,body,language,status,published_at,cover_url) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,slug,excerpt,body,d.language==="en"?"en":"fa",status,status==="published"?new Date().toISOString():null,clean(d.cover_url,500)).run();
     if(d.category_id||Array.isArray(d.tags))await saveTaxonomy(id,d.category_id,d.tags,env);
     return json({ok:true,post:{id,title,slug,status}},201);
    }
