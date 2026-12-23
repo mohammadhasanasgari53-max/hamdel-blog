@@ -526,3 +526,7 @@ button:disabled,.button[aria-disabled="true"]{cursor:not-allowed;opacity:.65}
 .admin-user-edit-form label{display:flex;flex-direction:column;gap:.3rem}
 .admin-user-edit-form button{grid-column:1/-1}
 @media(max-width:600px){.admin-user-edit-form{grid-template-columns:1fr}.admin-user-edit-form button{grid-column:auto}}
+
+.revision-list{flex:1 1 100%;margin-top:.75rem;padding:.8rem;border:1px solid var(--border);border-radius:.7rem;background:var(--surface-soft)}
+.revision-list>.admin-row{gap:.6rem}
+.revision-list .admin-row span{min-width:0;overflow-wrap:anywhere}
