@@ -89,12 +89,12 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
  let stage="request";
  try{
   if(path==="/api/health"&&method==="GET")return json({ok:true,service:"Technology Blog API",version:"1.3.0"});
-  if(path==="/api/config"&&method==="GET")return json({registration_enabled:env.PUBLIC_REGISTRATION_ENABLED!=="false"});
+  if(path==="/api/config"&&method==="GET"){let settings={};if(env.DB){const r=await env.DB.prepare("SELECT key,value FROM app_settings WHERE key IN ('site_title_fa','site_title_en','site_description_fa','site_description_en','site_announcement_fa','site_announcement_en','public_registration_enabled')").all();for(const row of r.results||[])settings[row.key]=row.value;}return json({...settings,registration_enabled:env.PUBLIC_REGISTRATION_ENABLED!=="false"&&settings.public_registration_enabled!=="false"});}
   if(path.startsWith("/api/")){
    if(!env.DB)return json({error:"Database is not configured"},503);
    if(["POST","PUT","PATCH","DELETE"].includes(method)&&!requireOrigin(request,url))return json({error:"Invalid request origin"},403);
    if(path==="/api/auth/register"&&method==="POST"){
-    if(env.PUBLIC_REGISTRATION_ENABLED==="false")return json({error:"ثبت‌نام عمومی موقتاً توسط مدیر سایت غیرفعال شده است."},403);
+    const registrationSetting=await env.DB.prepare("SELECT value FROM app_settings WHERE key='public_registration_enabled'").first();if(env.PUBLIC_REGISTRATION_ENABLED==="false"||registrationSetting?.value==="false")return json({error:"ثبت‌نام عمومی موقتاً توسط مدیر سایت غیرفعال شده است."},403);
     if(!await rateAllowed(env,"register:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),5,3600))return json({error:"تعداد درخواست‌های ثبت‌نام زیاد است. بعداً تلاش کن."},429);
     stage="register:read-body";
     const d=await readBody(request);if(!d)return json({error:"Invalid JSON"},400);
@@ -227,18 +227,20 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     await env.DB.prepare("DELETE FROM users WHERE id=?").bind(user.id).run();
     return json({ok:true},200,{"set-cookie":clearCookie()});
    }
-   if(path==="/api/admin/bootstrap"&&method==="POST"){
-    if(!user)return json({error:"ابتدا وارد حساب شو."},401);
-    if(!env.ADMIN_BOOTSTRAP_SECRET)return json({error:"کلید راه‌اندازی مدیر هنوز در تنظیمات سرور ثبت نشده است."},503);
-    if(!await rateAllowed(env,"admin-bootstrap:"+await hash(request.headers.get("CF-Connecting-IP")||"unknown"),5,3600))return json({error:"تعداد تلاش‌های راه‌اندازی مدیر بیش از حد مجاز است. بعداً دوباره تلاش کن."},429);
-    if(request.headers.get("x-admin-bootstrap-key")!==env.ADMIN_BOOTSTRAP_SECRET)return json({error:"کلید راه‌اندازی نادرست است."},403);
-    const nonce=uid();
-    const results=await env.DB.batch([
-     env.DB.prepare("INSERT INTO app_settings(key,value) SELECT 'admin_bootstrap_used',? WHERE NOT EXISTS (SELECT 1 FROM app_settings WHERE key='admin_bootstrap_used') AND NOT EXISTS (SELECT 1 FROM users WHERE role='admin')").bind(nonce),
-     env.DB.prepare("UPDATE users SET role='admin' WHERE id=? AND EXISTS (SELECT 1 FROM app_settings WHERE key='admin_bootstrap_used' AND value=?)").bind(user.id,nonce)
-    ]);
-    if(!(results?.[1]?.meta?.changes>0))return json({error:"راه‌اندازی مدیر قبلاً انجام شده یا امکان آن وجود ندارد."},409);
-    return json({ok:true,user:{...publicUser(user),role:"admin"}});
+   if(path==="/api/admin/settings"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const r=await env.DB.prepare("SELECT key,value FROM app_settings").all(),settings={};
+    for(const row of r.results||[])settings[row.key]=row.value;
+    return json({settings});
+   }
+   if(path==="/api/admin/settings"&&method==="PUT"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const d=await readBody(request);if(!d)return json({error:"داده ارسالی معتبر نیست."},400);
+    const allowed={site_title_fa:80,site_title_en:80,site_description_fa:300,site_description_en:300,site_announcement_fa:500,site_announcement_en:500};
+    const writes=[];
+    for(const [key,max] of Object.entries(allowed)){const value=clean(d[key],max);if((key==="site_title_fa"||key==="site_title_en")&&!value)return json({error:"عنوان فارسی و انگلیسی سایت الزامی است."},400);writes.push(env.DB.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key,value));}
+    for(const key of ["public_registration_enabled","comments_require_approval"]){writes.push(env.DB.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key,d[key]===false?"false":"true"));}
+    await env.DB.batch(writes);return json({ok:true});
    }
    if(path==="/api/admin/overview"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
@@ -279,6 +281,18 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const r=await env.DB.prepare("SELECT p.id,p.title,p.slug,p.status,p.created_at,p.updated_at,u.username,u.display_name FROM posts p JOIN users u ON u.id=p.author_id ORDER BY p.updated_at DESC LIMIT 200").all();
     return json({posts:r.results||[]});
    }
+   if(path.startsWith("/api/admin/posts/")&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/posts/".length),p=await env.DB.prepare("SELECT * FROM posts WHERE id=?").bind(id).first();
+    if(!p)return json({error:"نوشته پیدا نشد."},404);
+    const category=await env.DB.prepare("SELECT category_id FROM post_categories WHERE post_id=? LIMIT 1").bind(id).first();
+    const tags=await env.DB.prepare("SELECT t.name FROM post_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.post_id=? ORDER BY t.name").bind(id).all();
+    return json({post:{...p,category_id:category?.category_id||"",tags:(tags.results||[]).map(x=>x.name)}});
+   }
+   if(path.startsWith("/api/admin/posts/")&&method==="DELETE"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/posts/".length);await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();return json({ok:true});
+   }
    if(path.startsWith("/api/admin/posts/")&&method==="PATCH"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     const id=path.slice("/api/admin/posts/".length),d=await readBody(request);
@@ -290,6 +304,10 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     const r=await env.DB.prepare("SELECT c.id,c.body,c.status,c.created_at,u.username,u.display_name,p.title AS post_title FROM comments c JOIN users u ON u.id=c.user_id JOIN posts p ON p.id=c.post_id ORDER BY c.created_at DESC LIMIT 200").all();
     return json({comments:r.results||[]});
+   }
+   if(path.startsWith("/api/admin/comments/")&&method==="DELETE"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    await env.DB.prepare("DELETE FROM comments WHERE id=?").bind(path.slice("/api/admin/comments/".length)).run();return json({ok:true});
    }
    if(path.startsWith("/api/admin/comments/")&&method==="PATCH"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
@@ -374,6 +392,12 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     await env.DB.prepare("INSERT INTO categories(id,name_fa,name_en,slug) VALUES(?,?,?,?)").bind(id,fa,en,slug).run();
     return json({ok:true,id},201);
    }
+   if(path.startsWith("/api/admin/categories/")&&method==="PATCH"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const id=path.slice("/api/admin/categories/".length),d=await readBody(request),fa=clean(d?.name_fa,60),en=clean(d?.name_en,60);
+    if(!fa||!en)return json({error:"نام فارسی و انگلیسی دسته‌بندی لازم است."},400);
+    await env.DB.prepare("UPDATE categories SET name_fa=?,name_en=? WHERE id=?").bind(fa,en,id).run();return json({ok:true});
+   }
    if(path.startsWith("/api/admin/categories/")&&method==="DELETE"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     await env.DB.prepare("DELETE FROM categories WHERE id=?").bind(path.slice("/api/admin/categories/".length)).run();
@@ -452,7 +476,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const d=await readBody(request),body=clean(d?.body,2000);if(body.length<2)return json({error:"متن دیدگاه کوتاه است."},400);
     const parentId=typeof d?.parent_id==="string"?d.parent_id:null;
     if(parentId){const parent=await env.DB.prepare("SELECT id FROM comments WHERE id=? AND post_id=? AND status='approved'").bind(parentId,post.id).first();if(!parent)return json({error:"دیدگاه مرجع معتبر نیست."},400);}
-    const commentId=uid();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body,parent_id) VALUES(?,?,?,?,?)").bind(commentId,post.id,user.id,body,parentId).run();
+    const commentId=uid(),reviewSetting=await env.DB.prepare("SELECT value FROM app_settings WHERE key='comments_require_approval'").first(),commentStatus=reviewSetting?.value==="false"?"approved":"pending";await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body,parent_id,status) VALUES(?,?,?,?,?,?)").bind(commentId,post.id,user.id,body,parentId,commentStatus).run();
     if(post.author_id!==user.id)await env.DB.prepare("INSERT INTO notifications(id,user_id,type,title,body,target_url) VALUES(?,?,?,?,?,?)").bind(uid(),post.author_id,"comment","دیدگاه تازه","برای یکی از نوشته‌هایت دیدگاه تازه‌ای ثبت شده است.","#post="+encodeURIComponent(slug)).run();
     return json({ok:true,message:"دیدگاه پس از بررسی نمایش داده می‌شود."},201);
    }
