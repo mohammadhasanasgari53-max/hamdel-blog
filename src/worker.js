@@ -241,7 +241,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const writes=[];
     for(const [key,max] of Object.entries(allowed)){const value=clean(d[key],max);if((key==="site_title_fa"||key==="site_title_en")&&!value)return json({error:"عنوان فارسی و انگلیسی سایت الزامی است."},400);writes.push(env.DB.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key,value));}
     for(const key of ["public_registration_enabled","comments_require_approval"]){writes.push(env.DB.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key,d[key]===false?"false":"true"));}
-    await env.DB.batch(writes);return json({ok:true});
+    await env.DB.batch(writes);await auditAdmin(env,user,"settings.update","site","settings",{fields:Object.keys(d)});return json({ok:true});
    }
    if(path==="/api/admin/audit"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
@@ -277,6 +277,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const token=await issueEmailToken(env,target,"reset_password"),link=url.origin+"/#reset="+encodeURIComponent(token);
     const sent=await sendMail(env,target.email,"پیوند بازنشانی گذرواژه فناوری بلاگ",'<p>مدیر سایت درخواست ارسال پیوند امن بازنشانی گذرواژه را ثبت کرده است.</p><p><a href="'+link+'">تعیین گذرواژه جدید</a></p><p>این پیوند تا یک ساعت اعتبار دارد و فقط یک بار قابل استفاده است. اگر این درخواست را انتظار نداشتی، آن را نادیده بگیر.</p>');
     if(!sent){await env.DB.prepare("DELETE FROM email_tokens WHERE user_id=? AND purpose='reset_password'").bind(id).run();return json({error:"ارسال ایمیل بازنشانی انجام نشد."},502);}
+    await auditAdmin(env,user,"user.password_reset.request","user",id);
     return json({ok:true});
    }
    if(path.startsWith("/api/admin/users/")&&method==="DELETE"){
@@ -340,13 +341,14 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path.startsWith("/api/admin/posts/")&&method==="DELETE"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
-    const id=path.slice("/api/admin/posts/".length);await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();return json({ok:true});
+    const id=path.slice("/api/admin/posts/".length);await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(id).run();await auditAdmin(env,user,"post.delete","post",id);return json({ok:true});
    }
    if(path.startsWith("/api/admin/posts/")&&method==="PATCH"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     const id=path.slice("/api/admin/posts/".length),d=await readBody(request);
     if(!["draft","published","hidden"].includes(d?.status))return json({error:"وضعیت نوشته معتبر نیست."},400);
     await env.DB.prepare("UPDATE posts SET status=?,published_at=CASE WHEN ?='published' THEN COALESCE(published_at,?) ELSE published_at END,updated_at=? WHERE id=?").bind(d.status,d.status,new Date().toISOString(),new Date().toISOString(),id).run();
+    await auditAdmin(env,user,"post.status","post",id,{status:d.status});
     return json({ok:true});
    }
    if(path==="/api/admin/comments"&&method==="GET"){
@@ -356,7 +358,7 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
    }
    if(path.startsWith("/api/admin/comments/")&&method==="DELETE"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
-    await env.DB.prepare("DELETE FROM comments WHERE id=?").bind(path.slice("/api/admin/comments/".length)).run();return json({ok:true});
+    const id=path.slice("/api/admin/comments/".length);await env.DB.prepare("DELETE FROM comments WHERE id=?").bind(id).run();await auditAdmin(env,user,"comment.delete","comment",id);return json({ok:true});
    }
    if(path.startsWith("/api/admin/comments/")&&method==="PATCH"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
@@ -465,17 +467,18 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     if(!fa||!en)return json({error:"نام فارسی و انگلیسی دسته‌بندی لازم است."},400);
     const id=uid(),slug=slugify(fa)+"-"+id.slice(0,6);
     await env.DB.prepare("INSERT INTO categories(id,name_fa,name_en,slug) VALUES(?,?,?,?)").bind(id,fa,en,slug).run();
+    await auditAdmin(env,user,"category.create","category",id,{name_fa:fa,name_en:en});
     return json({ok:true,id},201);
    }
    if(path.startsWith("/api/admin/categories/")&&method==="PATCH"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     const id=path.slice("/api/admin/categories/".length),d=await readBody(request),fa=clean(d?.name_fa,60),en=clean(d?.name_en,60);
     if(!fa||!en)return json({error:"نام فارسی و انگلیسی دسته‌بندی لازم است."},400);
-    await env.DB.prepare("UPDATE categories SET name_fa=?,name_en=? WHERE id=?").bind(fa,en,id).run();return json({ok:true});
+    await env.DB.prepare("UPDATE categories SET name_fa=?,name_en=? WHERE id=?").bind(fa,en,id).run();await auditAdmin(env,user,"category.update","category",id,{name_fa:fa,name_en:en});return json({ok:true});
    }
    if(path.startsWith("/api/admin/categories/")&&method==="DELETE"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
-    await env.DB.prepare("DELETE FROM categories WHERE id=?").bind(path.slice("/api/admin/categories/".length)).run();
+    const id=path.slice("/api/admin/categories/".length);await env.DB.prepare("DELETE FROM categories WHERE id=?").bind(id).run();await auditAdmin(env,user,"category.delete","category",id); 
     return json({ok:true});
    }
    if(path==="/api/posts"&&method==="GET"){
