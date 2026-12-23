@@ -54,3 +54,28 @@ test("security response headers are configured", () => {
   }
   assert.ok(worker.includes("content-security-policy"));
 });
+
+test("complete platform migration adds durable engagement and moderation tables", () => {
+  const migration = read(" ../migrations/0004_complete_platform.sql".trim());
+  for (const table of ["bookmarks", "post_views", "notifications", "moderation_reports", "rate_limits"]) {
+    assert.match(migration, new RegExp("CREATE TABLE IF NOT EXISTS " + table));
+  }
+  assert.match(migration, /scheduled_at/);
+  assert.match(migration, /parent_id/);
+});
+
+test("worker exposes bookmark, report, notification and scheduled publishing routes", () => {
+  for (const route of ["/api/bookmarks", "/bookmark", "/report", "/api/notifications", "/api/admin/reports"]) {
+    assert.ok(worker.includes(route), route + " route missing");
+  }
+  assert.match(worker, /async scheduled\(/);
+  assert.match(worker, /scheduled_at/);
+});
+
+test("publishing interface exposes a scheduled date and user engagement controls", () => {
+  assert.match(html, /id="post-schedule"/);
+  assert.match(html, /id="bookmark-post"/);
+  assert.match(html, /id="report-post"/);
+  assert.match(js, /scheduled_at/);
+  assert.match(js, /loadBookmarks/);
+});
