@@ -408,3 +408,15 @@ test("version 2 staff roles are additive and permission-checked on the server", 
   assert.match(js, /Staff role/);
   assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|TRUNCATE/i);
 });
+
+
+test("public search normalizes Persian Arabic variants and searches tags and categories", () => {
+  assert.match(worker, /const normalizeSearch=value=>/);
+  assert.match(worker, /replace\(\/[يى]\/g,"ی"\)/);
+  assert.match(worker, /replace\(\/ك\/g,"ک"\)/);
+  assert.match(worker, /const searchColumn=column=>/);
+  assert.match(worker, /FROM post_tags pt JOIN tags t/);
+  assert.match(worker, /FROM post_categories pc JOIN categories c/);
+  assert.match(worker, /q\.split\(" "\)/);
+  assert.match(worker, /CASE WHEN .* LIKE \? THEN 0/);
+});
