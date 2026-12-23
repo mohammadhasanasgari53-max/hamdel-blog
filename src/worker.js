@@ -142,5 +142,5 @@ export default {async fetch(request,env){
    return json({error:"Not found"},404);
   }
   return env.ASSETS?env.ASSETS.fetch(request):new Response("Assets unavailable",{status:503});
- }catch(e){return json({error:"خطای داخلی سرویس. دوباره تلاش کن."},500);}
+ }catch(e){const reference=crypto.randomUUID();console.error("Hamdel Blog request failed", {reference,path,method,message:e?.message,stack:e?.stack});return json({error:"خطای داخلی سرویس. دوباره تلاش کن.",reference},500);}
 }};
