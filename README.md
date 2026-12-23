@@ -14,7 +14,7 @@
 - پوسته روشن، تیره و کنتراست بالا و رابط فارسی/انگلیسی
 
 ## فعال‌سازی امن نخستین مدیر
-1. در Cloudflare Dashboard وارد Worker با نام `hamdel-blog` شو.
+1. در Cloudflare Dashboard وارد Worker با نام `fanavari-blog` شو.
 2. در Settings و سپس Variables and Secrets یک Secret با نام `ADMIN_BOOTSTRAP_SECRET` بساز.
 3. یک مقدار تصادفی و قوی انتخاب کن؛ آن را در GitHub یا کد سایت قرار نده.
 4. با حسابی که باید مدیر شود وارد سایت شو، کلید را در بخش «راه‌اندازی نخستین مدیر» وارد کن و فعال‌سازی را بزن.
