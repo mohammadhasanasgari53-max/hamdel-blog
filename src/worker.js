@@ -136,7 +136,7 @@ export default {async fetch(request,env){
    }
    if(path==="/api/my/posts"&&method==="GET"){
     if(!user)return json({error:"وارد حساب شو."},401);
-    const r=await env.DB.prepare("SELECT id,title,slug,excerpt,language,status,updated_at FROM posts WHERE author_id=? ORDER BY updated_at DESC LIMIT 100").bind(user.id).all();
+    const r=await env.DB.prepare("SELECT id,title,slug,excerpt,body,language,status,updated_at FROM posts WHERE author_id=? ORDER BY updated_at DESC LIMIT 100").bind(user.id).all();
     return json({posts:r.results||[]});
    }
    return json({error:"Not found"},404);
