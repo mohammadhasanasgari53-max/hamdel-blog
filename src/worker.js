@@ -287,6 +287,41 @@ export default {async scheduled(controller,env,ctx){if(!env.DB)return;const now=
     const r=await env.DB.prepare("SELECT a.id,a.action,a.entity_type,a.entity_id,a.details,a.created_at,u.username,u.display_name FROM admin_audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 100").all();
     return json({events:r.results||[]});
    }
+   if(path==="/api/admin/backup"&&method==="GET"){
+    if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
+    const specs={
+     users:"SELECT id,username,display_name,email,bio,role,created_at,email_verified FROM users LIMIT 5001",
+     posts:"SELECT id,author_id,title,slug,excerpt,body,language,status,created_at,updated_at,published_at,cover_url,featured,scheduled_at,reading_minutes FROM posts LIMIT 5001",
+     categories:"SELECT id,name_fa,name_en,slug FROM categories LIMIT 5001",
+     post_categories:"SELECT post_id,category_id FROM post_categories LIMIT 5001",
+     comments:"SELECT id,post_id,user_id,body,status,created_at,parent_id FROM comments LIMIT 5001",
+     likes:"SELECT user_id,post_id,created_at FROM likes LIMIT 5001",
+     follows:"SELECT follower_id,author_id,created_at FROM follows LIMIT 5001",
+     bookmarks:"SELECT user_id,post_id,created_at FROM bookmarks LIMIT 5001",
+     app_settings:"SELECT key,value FROM app_settings LIMIT 5001",
+     tags:"SELECT id,name,slug FROM tags LIMIT 5001",
+     post_tags:"SELECT post_id,tag_id FROM post_tags LIMIT 5001",
+     notifications:"SELECT id,user_id,type,title,body,target_url,is_read,created_at FROM notifications LIMIT 5001",
+     moderation_reports:"SELECT id,reporter_id,post_id,comment_id,reason,details,status,created_at FROM moderation_reports LIMIT 5001",
+     legacy_reports:"SELECT id,post_id,reporter_email,reason,status,created_at FROM reports LIMIT 5001",
+     post_revisions:"SELECT id,post_id,created_by,title,excerpt,body,language,status,cover_url,created_at FROM post_revisions LIMIT 5001",
+     admin_audit_logs:"SELECT id,actor_id,action,entity_type,entity_id,details,created_at FROM admin_audit_logs LIMIT 5001",
+     staff_roles:"SELECT user_id,role_key,assigned_by,assigned_at FROM staff_roles LIMIT 5001",
+     post_view_totals:"SELECT post_id,COUNT(*) AS views FROM post_views GROUP BY post_id LIMIT 5001"
+    };
+    const tables={};
+    const results=await Promise.all(Object.entries(specs).map(async([name,sql])=>[name,await env.DB.prepare(sql).all()]));
+    for(const [name,result] of results){const rows=result.results||[];if(rows.length>5000)return json({error:"حجم داده برای خروجی یک‌مرحله‌ای بیش از حد مجاز است. از خروجی‌گیری D1 در Cloudflare استفاده کن."},413);tables[name]=rows;}
+    const exportedAt=new Date().toISOString();
+    await auditAdmin(env,user,"backup.export","site","content-backup",{tables:Object.keys(tables).length});
+    const audit=await env.DB.prepare("SELECT id,actor_id,action,entity_type,entity_id,details,created_at FROM admin_audit_logs ORDER BY created_at DESC LIMIT 5001").all();
+    if((audit.results||[]).length>5000)return json({error:"گزارش فعالیت بیش از ظرفیت خروجی است. از خروجی‌گیری D1 در Cloudflare استفاده کن."},413);
+    tables.admin_audit_logs=audit.results||[];
+    const payload=JSON.stringify({format:"technology-blog-backup",format_version:1,schema_version:8,exported_at:exportedAt,exported_by:{id:user.id,username:user.username},security_notice:"This export contains account email addresses and user-generated content. It excludes password hashes, sessions, email tokens, rate-limit buckets and individual anonymous view keys. This is a content/data export, not a complete point-in-time D1 snapshot or a one-click restore package.",tables});
+    if(new TextEncoder().encode(payload).byteLength>8*1024*1024)return json({error:"حجم نسخه پشتیبان از سقف ۸ مگابایت بیشتر است. از خروجی‌گیری D1 در Cloudflare استفاده کن."},413);
+    const filename="technology-blog-backup-"+exportedAt.slice(0,10)+".json";
+    return new Response(payload,{status:200,headers:{"content-type":"application/json; charset=utf-8","content-disposition":'attachment; filename="'+filename+'"',"cache-control":"no-store",...securityHeaders}});
+   }
    if(path==="/api/admin/overview"&&method==="GET"){
     if(!adminUser(user))return json({error:"دسترسی مدیر لازم است."},403);
     const [users,posts,published,drafts,pending,comments,views,reports]=await Promise.all([
