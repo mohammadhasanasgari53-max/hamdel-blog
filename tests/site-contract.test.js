@@ -134,3 +134,17 @@ test("responsive workspace controls and forced-colors accessibility styles exist
   assert.match(css, /@media\s*\(forced-colors:\s*active\)/);
   assert.match(css, /@media\s*\(max-width:\s*600px\)/);
 });
+
+
+test("English language mode translates static and dynamic interface strings", () => {
+  assert.match(js, /localStorage\.getItem\("hb-language"\)/);
+  assert.match(js, /localStorage\.setItem\("hb-language",lang\)/);
+  assert.match(js, /function localizedError/);
+  assert.match(js, /function statusLabel/);
+  assert.match(js, /data-i18n-placeholder/);
+  assert.match(js, /data-i18n-content/);
+  assert.match(html, /data-i18n="skipMain"/);
+  assert.match(html, /data-i18n="loadMore"/);
+  assert.match(html, /data-i18n="resetSubmit"/);
+  assert.match(html, /data-i18n-aria="mainNavigation"/);
+});
