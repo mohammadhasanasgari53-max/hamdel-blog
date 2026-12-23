@@ -43,6 +43,15 @@ test("responsive and reduced-motion styles are present", () => {
   assert.match(css, /:focus-visible/);
 });
 
+test("public registration stays closed unless the operator explicitly enables it", () => {
+  assert.match(worker, /PUBLIC_REGISTRATION_ENABLED!=="true"/);
+  assert.match(worker, /registration_enabled:env\.PUBLIC_REGISTRATION_ENABLED==="true"/);
+  assert.match(html, /id="registration-closed-notice"/);
+  assert.match(html, /id="register-form" class="form-card" hidden/);
+  assert.match(js, /async function loadPublicConfig/);
+  assert.match(js, /form\.hidden=!enabled/);
+});
+
 test("public post API supports safe parameterized filtering and pagination", () => {
   assert.ok(worker.includes('url.searchParams.get("category")'));
   assert.ok(worker.includes('url.searchParams.get("offset")'));
