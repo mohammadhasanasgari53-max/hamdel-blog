@@ -101,7 +101,8 @@ test("accessible editor provides safe rich text, preview and local recovery", ()
   assert.match(html, /id="post-preview"/);
   assert.match(js, /function richBlocks/);
   assert.match(js, /restoreEditorDraft/);
-  assert.match(js, /localStorage\.setItem\(draftKey/);
+  assert.match(js, /localStorage\.setItem\(key/);
+  assert.ok(js.includes("const editorDraftKey=()=>currentUser?.id"));
 });
 
 test("notifications and threaded replies are wired", () => {
@@ -233,4 +234,24 @@ test("new email tokens replace previous tokens atomically per account and purpos
 test("email links remain usable when the browser changes the hash without reloading", () => {
   assert.match(js, /window\.addEventListener\("hashchange",\(\)=>\{const params=new URLSearchParams\(location\.hash\.slice\(1\)\)/);
   assert.match(js, /reset-complete-form"\)\.classList\.remove\("hidden"\)/);
+});
+
+
+test("editor drafts are isolated by signed-in account", () => {
+  assert.match(js, /const editorDraftKey=\(\)=>currentUser\?\.id\?"hb-editor-draft-v2:"\+currentUser\.id/);
+  assert.match(js, /function restoreEditorDraft\(\)\{const key=editorDraftKey\(\);if\(!key\|\|editingId\)return/);
+  assert.doesNotMatch(js, /const draftKey="hb-editor-draft-v1"/);
+  assert.match(js, /restoreEditorDraft\(\);say\("auth-status",t\("loginSuccess"\)\)/);
+  assert.match(js, /restoreEditorDraft\(\);say\("auth-status",t\("registerSuccess"\)\)/);
+});
+
+test("account changes clear editor fields and account deletion clears its local draft", () => {
+  assert.match(js, /function clearEditorForAccountSwitch\(\)/);
+  assert.match(js, /currentUser=null;clearEditorForAccountSwitch\(\)/);
+  assert.match(js, /localStorage\.removeItem\(key\)/);
+});
+
+test("frontend assets use the updated cache version", () => {
+  assert.match(html, /styles\.css\?v=20261223-12/);
+  assert.match(html, /app\.js\?v=20261223-12/);
 });
